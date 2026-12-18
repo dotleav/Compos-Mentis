@@ -13,65 +13,66 @@ const driveRouter = require("./routes/drive");
 const keysRouter = require("./routes/keys");
 const { sessionMiddleware } = require("./lib/session");
 const { PROVIDERS, getCooldownStatus } = require("./lib/providers");
+const userKeys = require("./lib/userKeys");
 
-// ── STARTUP ENV VALIDATION ───────────────────────────────────────────────────
-// Fail loudly at boot, not mid-session when a student is three steps into
-// a case. SESSION_SECRET is required for user API keys + Google Drive.
-// (Providers are optional — absence is handled gracefully by providers.js.)
 (function validateEnv() {
   const warnings = [];
   if (!process.env.SESSION_SECRET) {
     warnings.push(
-      "SESSION_SECRET not set — user API keys and Google Drive will be disabled. " +
-      "Generate one with: openssl rand -hex 32"
+      "SESSION_SECRET not set — BYOK API keys and Google Drive will be disabled. Generate with: openssl rand -hex 32"
     );
   }
-  const hasAnyProvider = PROVIDERS.some((p) => p.alwaysAvailable || p.apiKey);
+  if (process.env.SESSION_SECRET && !process.env.KEY_ENCRYPTION_SECRET) {
+    warnings.push(
+      "KEY_ENCRYPTION_SECRET not set — BYOK key saving will be disabled. Generate with: openssl rand -hex 32"
+    );
+  }
+  const hasAnyProvider = PROVIDERS.some((p) => !p.alwaysAvailable && p.apiKey && p.baseURL);
   if (!hasAnyProvider) {
     warnings.push(
-      "No AI provider API keys found. Set at least one of: " +
-      "GROQ_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY, MISTRAL_API_KEY, NVIDIA_API_KEY, " +
-      "DEEPSEEK_API_KEY, HF_API_KEY, OLLAMA_CLOUD_API_KEY. " +
-      "Or install Ollama locally (it requires no key)."
+      "No cloud AI provider API keys configured in .env. Users can still add their own keys (BYOK) or run Ollama locally."
     );
   }
   for (const w of warnings) console.warn(`[startup] WARNING: ${w}`);
 })();
 
 const app = express();
+app.disable("x-powered-by");
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
-// Anonymous per-browser session (signed cookie, no login system) — powers
-// "bring your own API key" and per-user Google Drive. See lib/session.js.
 app.use(sessionMiddleware);
 
-// Static frontend
 app.use(express.static(path.join(__dirname, "..", "public")));
-
-// Static case images (ECG, rontgen, etc.)
 app.use("/data/images", express.static(path.join(__dirname, "..", "data", "images")));
 
-// API routes
 app.use("/api/cases", casesRouter);
 app.use("/api/chat", chatRouter);
-app.use("/api/chat", chatStreamRouter); // streaming SSE variant
+app.use("/api/chat", chatStreamRouter);
 app.use("/api/exam", examRouter);
 app.use("/api/emergency", emergencyRouter);
 app.use("/api/custom-cases", customCasesRouter);
 app.use("/api/drive", driveRouter);
 app.use("/api/keys", keysRouter);
 
-app.get("/api/health", (req, res) => res.json({ ok: true }));
+app.get("/api/health", (req, res) => {
+  res.json({
+    ok: true,
+    sessionConfigured: !!req.sessionConfigured,
+    byokConfigured: userKeys.isConfigured(),
+  });
+});
 
-// Provider health: lists which providers have keys configured and whether
-// any are currently cooling down after a rate-limit. Useful for ops + dev.
 app.get("/api/health/providers", (req, res) => {
   const cooldowns = getCooldownStatus();
+  const savedKeys = req.sessionConfigured ? userKeys.getStatus(req.sessionId).providers : {};
   const providers = PROVIDERS.map((p) => ({
     name: p.name,
-    configured: !!(p.alwaysAvailable || p.apiKey),
+    label: p.label || p.name,
+    defaultModel: p.model,
+    configured: !!(p.alwaysAvailable || (p.apiKey && p.baseURL)),
+    byokSaved: !!(savedKeys[p.name] && savedKeys[p.name].saved),
     alwaysAvailable: !!p.alwaysAvailable,
     coolingDown: !!cooldowns[p.name],
     ...(cooldowns[p.name] || {}),
@@ -80,5 +81,5 @@ app.get("/api/health/providers", (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`OSCE AI simulator running on http://localhost:${PORT}`);
+  console.log(`Compos Mentis OSCE simulator running on http://localhost:${PORT}`);
 });

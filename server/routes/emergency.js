@@ -1,3 +1,5 @@
+"use strict";
+
 const express = require("express");
 const router = express.Router();
 const { chat } = require("../lib/providers");
@@ -5,10 +7,6 @@ const userKeys = require("../lib/userKeys");
 const { loadCase } = require("../lib/caseLoader");
 const { sanitizeText, isSafeSlug, MAX_QUERY_LENGTH } = require("../lib/sanitize");
 
-// Random refusal lines for /periksa requests that need patient mobility or
-// cooperation an unstable/unconscious patient can't give. Not LLM-generated
-// on purpose — deterministic and instant, no reason to spend a model call
-// deciding how to say "you can't do that right now".
 const TIDAK_BISA_LINES = [
   "Pasien tidak sadarkan diri, tidak bisa mengikuti instruksi itu sekarang.",
   "Kalau pasien bisa bangun dan melakukan itu sendiri, dia pasti sudah menampar Anda duluan.",
@@ -29,14 +27,6 @@ function loadKgd(kategori, id) {
   return { kasus };
 }
 
-/**
- * POST /api/emergency/periksa
- * body: { kategori, id, query, done: string[] }
- * Same deterministic-lookup, LLM-only-matches philosophy as /api/exam/perform,
- * but the catalog is restricted to vital signs + primary survey (ABCDE) —
- * the only things checkable on an unstable/unconscious patient. Anything
- * else gets a canned refusal instead of a fabricated finding.
- */
 router.post("/periksa", async (req, res) => {
   try {
     const { kategori, id, query, done = [], forceProvider } = req.body;
@@ -82,17 +72,19 @@ router.post("/periksa", async (req, res) => {
 Daftar pemeriksaan yang tersedia:
 ${catalog.map((c) => `- ${c.id}: ${c.nama}`).join("\n")}
 
-Cocokkan secara semantik/klinis (mis. "cek nadi" = Nadi, "sat O2" = SpO2, "gimana napasnya" = Breathing, "level kesadaran" = Kesadaran/Disability). Jika permintaan mahasiswa TIDAK cocok dengan daftar ini sama sekali (mis. minta pemeriksaan yang butuh pasien bergerak/berbicara panjang, atau minta hasil lab/pencitraan), kembalikan array kosong — jangan memaksakan.`;
+Cocokkan secara semantik/klinis (mis. "cek nadi" = Nadi, "sat O2" = SpO2, "gimana napasnya" = Breathing, "level kesadaran" = Kesadaran/Disability). Jika permintaan mahasiswa TIDAK cocok dengan daftar ini sama sekali, kembalikan array kosong.`;
 
+    const keyCtx = userKeys.getRequestContext(req);
     const response = await chat({
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: cleanQuery },
       ],
       tools,
+      toolChoice: { type: "function", function: { name: "select_findings" } },
       max_tokens: 300,
       forceProvider,
-      userKeys: req.sessionConfigured ? userKeys.getDecrypted(req.sessionId) : undefined,
+      ...keyCtx,
     });
 
     const toolCalls = response.choices?.[0]?.message?.tool_calls || [];
@@ -101,14 +93,19 @@ Cocokkan secara semantik/klinis (mis. "cek nadi" = Nadi, "sat O2" = SpO2, "giman
     if (call) {
       try {
         const args = typeof call.function.arguments === "string" ? JSON.parse(call.function.arguments) : call.function.arguments;
-        matchedIds = args?.matched_ids || [];
+        matchedIds = Array.isArray(args?.matched_ids) ? args.matched_ids : [];
       } catch (e) {
         console.warn(`[emergency/periksa] malformed tool_call JSON: ${e.message}`);
       }
     }
 
     if (matchedIds.length === 0) {
-      return res.json({ matched: [], results: [{ nama: cleanQuery, temuan: pickLine(), signifikan: false, image: null, tidakBisa: true }] });
+      return res.json({
+        matched: [],
+        results: [{ nama: cleanQuery, temuan: pickLine(), signifikan: false, image: null, tidakBisa: true }],
+        _provider: response._provider,
+        _byok: !!response._byok,
+      });
     }
 
     const results = matchedIds
@@ -117,9 +114,6 @@ Cocokkan secara semantik/klinis (mis. "cek nadi" = Nadi, "sat O2" = SpO2, "giman
       .map((item) => ({
         id: item.id,
         nama: item.nama,
-        // Unstable reading (kondisiUnstabil) takes priority while in the
-        // emergency step — the item's own `temuan` is the post-stabilization
-        // normal value, reused later by the regular Pem. Fisik step.
         temuan: (kd.kondisiUnstabil && kd.kondisiUnstabil[item.id]) || item.temuan,
         signifikan: item.signifikan,
         image: item.image ? `/data/images/${kategori}/${id}/${item.image}` : null,
@@ -127,29 +121,31 @@ Cocokkan secara semantik/klinis (mis. "cek nadi" = Nadi, "sat O2" = SpO2, "giman
       }));
 
     if (results.length === 0) {
-      return res.json({ matched: [], results: [{ nama: cleanQuery, temuan: pickLine(), signifikan: false, image: null, tidakBisa: true }] });
+      return res.json({
+        matched: [],
+        results: [{ nama: cleanQuery, temuan: pickLine(), signifikan: false, image: null, tidakBisa: true }],
+        _provider: response._provider,
+        _byok: !!response._byok,
+      });
     }
 
-    res.json({ matched: matchedIds, results, _provider: response._provider });
+    res.json({
+      matched: matchedIds,
+      results,
+      _provider: response._provider,
+      _model: response._model,
+      _byok: !!response._byok,
+    });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Emergency exam matching failed", detail: String(err.message || err) });
+    console.error("[emergency/periksa]", err.message);
+    res.status(502).json({
+      error: "Emergency exam matching failed",
+      detail: String(err.message || err),
+      attempts: err.attempts || [],
+    });
   }
 });
 
-/**
- * POST /api/emergency/tindakan
- * body: { kategori, id, pesan, done: string[] (ids of tindakanBenar already
- *         successfully administered this session) }
- *
- * Classifies a free-text drug/action order into one of three outcomes:
- *   - "benar"          matches a case-authored correct stabilizing action
- *   - "kontraindikasi" matches a known contraindication OR is clearly
- *                       clinically dangerous for this specific emergency
- *   - "tidak_efektif"  anything else — harmless but does nothing
- * The model only classifies; the outcome text (efek/alasan) is always
- * either case-authored or a fixed string, never free-generated.
- */
 router.post("/tindakan", async (req, res) => {
   try {
     const { kategori, id, pesan, done = [], forceProvider } = req.body;
@@ -204,17 +200,19 @@ ${benar.map((b) => `- ${b.id}: ${b.nama}`).join("\n")}
 Daftar tindakan yang KONTRAINDIKASI/berbahaya untuk kasus ini:
 ${kontra.length ? kontra.map((k) => `- ${k.nama}: ${k.alasan}`).join("\n") : "(tidak ada daftar eksplisit — gunakan penilaian klinismu sendiri untuk tindakan yang jelas berbahaya/kontraindikasi mutlak pada kondisi ini)"}
 
-Mahasiswa akan menuliskan tindakan/obat yang ingin diberikan dalam bahasa bebas. Cocokkan secara semantik/klinis ke daftar BENAR (mis. "suntik epinefrin di paha" = tindakan epinefrin IM). Kalau permintaan jelas cocok dengan daftar kontraindikasi ATAU secara klinis jelas berbahaya/kontraproduktif untuk kondisi spesifik ini walau tidak tertulis eksplisit, jawab 'kontraindikasi'. Kalau tidak berbahaya tapi tidak membantu/tidak relevan (termasuk permintaan yang tidak jelas maksudnya), jawab 'tidak_efektif'. Kamu WAJIB memanggil fungsi evaluasi_tindakan, jangan menjawab dengan teks biasa.`;
+Mahasiswa akan menuliskan tindakan/obat yang ingin diberikan dalam bahasa bebas. Cocokkan secara semantik/klinis ke daftar BENAR. Kalau permintaan jelas cocok dengan daftar kontraindikasi ATAU berbahaya secara klinis, jawab 'kontraindikasi'. Kalau tidak membantu/tidak relevan, jawab 'tidak_efektif'. Kamu WAJIB memanggil fungsi evaluasi_tindakan.`;
 
+    const keyCtx = userKeys.getRequestContext(req);
     const response = await chat({
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: cleanPesan },
       ],
       tools,
+      toolChoice: { type: "function", function: { name: "evaluasi_tindakan" } },
       max_tokens: 300,
       forceProvider,
-      userKeys: req.sessionConfigured ? userKeys.getDecrypted(req.sessionId) : undefined,
+      ...keyCtx,
     });
 
     const toolCalls = response.choices?.[0]?.message?.tool_calls || [];
@@ -237,9 +235,8 @@ Mahasiswa akan menuliskan tindakan/obat yang ingin diberikan dalam bahasa bebas.
     let item = null;
     if (hasil === "benar") {
       item = benar.find((b) => b.id === matchedId);
-      if (!item) { hasil = "tidak_efektif"; } // hallucinated id — don't trust it
+      if (!item) hasil = "tidak_efektif";
       else if (done.includes(item.id)) {
-        // Already administered earlier this session — no further benefit.
         hasil = "tidak_efektif";
         alasan = "Tindakan ini sudah pernah dilakukan sebelumnya, tidak ada efek tambahan.";
       }
@@ -254,10 +251,16 @@ Mahasiswa akan menuliskan tindakan/obat yang ingin diberikan dalam bahasa bebas.
       efekVital: item ? item.efekVital || null : null,
       alasan,
       _provider: response._provider,
+      _model: response._model,
+      _byok: !!response._byok,
     });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Emergency treatment evaluation failed", detail: String(err.message || err) });
+    console.error("[emergency/tindakan]", err.message);
+    res.status(502).json({
+      error: "Emergency treatment evaluation failed",
+      detail: String(err.message || err),
+      attempts: err.attempts || [],
+    });
   }
 });
 

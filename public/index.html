@@ -2,10 +2,10 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Compos Mentis — Latihan OSCE dengan AI</title>
 <meta name="description" content="Simulator Clinical Reasoning / OSCE dengan AI berperan sebagai pasien — latihan anamnesis, pemeriksaan fisik, penunjang, diagnosis, dan tatalaksana.">
-<meta name="theme-color" content="#0a0e0d">
+<meta name="theme-color" content="#090e0d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -13,9 +13,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <script>
-  // Applied before first paint (blocking, tiny) so there's no flash of the
-  // wrong theme on load. Default stays dark unless the user has explicitly
-  // switched to light before — matches the "default tetap dark mode" ask.
   (function () {
     try {
       var saved = localStorage.getItem("osce-theme");
@@ -26,38 +23,117 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <button id="settingsToggle" type="button" aria-label="Pengaturan" title="Pengaturan">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-  </button>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#" id="brandHome" aria-label="Compos Mentis Beranda">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-text">Compos <span>Mentis</span></span>
+      </a>
+      <div class="topbar-actions">
+        <button id="aiStatusPill" class="ai-pill" type="button" title="Kelola API Key (BYOK)">
+          <span class="ai-pill-dot" aria-hidden="true"></span>
+          <span id="aiStatusText">AI Siap</span>
+        </button>
+        <button id="themeQuickBtn" class="icon-btn" type="button" aria-label="Ganti tema terang/gelap" title="Ganti tema">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+        <button id="settingsToggle" class="icon-btn" type="button" aria-label="Pengaturan & BYOK" title="Pengaturan & API Key">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+      </div>
+    </div>
+  </header>
 
   <div id="settingsOverlay"></div>
-  <div id="settingsPanel">
-    <h3>Pengaturan</h3>
-    <div class="settings-row">
-      <span class="settings-label" id="settingsThemeLabel">Tema Gelap</span>
-      <span class="switch" id="settingsThemeSwitch" role="switch" aria-label="Ganti tema terang/gelap"></span>
-    </div>
-    <div class="settings-row">
+  <aside id="settingsPanel" aria-label="Panel Pengaturan">
+    <div class="drawer-head">
       <div>
-        <div class="settings-label">Developer Mode</div>
-        <div class="settings-sub">Log pemanggilan AI &amp; paksa provider</div>
+        <h3>Pengaturan</h3>
+        <p class="drawer-sub">Tampilan, API Key (BYOK), &amp; Developer</p>
       </div>
-      <span class="switch" id="settingsDevSwitch" role="switch" aria-label="Aktifkan developer mode"></span>
+      <button id="settingsCloseBtn" class="icon-btn" type="button" aria-label="Tutup pengaturan">✕</button>
     </div>
-    <div id="apiKeysSection" style="display:none;">
-      <div class="dev-picker-divider"></div>
-      <div class="settings-label" style="margin-bottom:2px;">API Key Sendiri</div>
-      <p class="muted" style="font-size:0.75rem; margin-bottom:10px;">
-        Opsional. Isi API key milikmu sendiri untuk suatu provider supaya panggilan AI-mu pakai kuota kamu sendiri, bukan kuota server ini. Key disimpan terenkripsi, hanya untuk browser ini, dan tidak pernah ditampilkan lagi setelah disimpan.
-      </p>
-      <div id="apiKeysList"></div>
+
+    <div class="drawer-tabs" role="tablist">
+      <button class="drawer-tab active" type="button" role="tab" data-tab="byok">API Key</button>
+      <button class="drawer-tab" type="button" role="tab" data-tab="general">Umum</button>
+      <button class="drawer-tab" type="button" role="tab" data-tab="dev">Developer</button>
     </div>
-  </div>
+
+    <div class="drawer-body">
+      <!-- TAB: BYOK (First-class, no Dev Mode password required) -->
+      <section class="drawer-pane active" data-pane="byok">
+        <p class="pane-desc">
+          Opsional. Simpan API key milikmu sendiri agar panggilan AI memakai kuota pribadimu. Key dienkripsi AES-256-GCM khusus untuk browser ini dan tidak pernah ditampilkan lagi.
+        </p>
+
+        <div id="byokPrefsCard" class="byok-prefs" style="display:none;">
+          <div class="byok-pref-row">
+            <label for="byokPreferredSelect" class="settings-label">Provider Utama</label>
+            <select id="byokPreferredSelect">
+              <option value="">Otomatis (BYOK → Server)</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-label">Fallback ke Server</div>
+              <div class="settings-sub">Pakai kuota server bila semua BYOK gagal</div>
+            </div>
+            <button type="button" class="switch" id="byokFallbackSwitch" role="switch" aria-label="Fallback ke server"></button>
+          </div>
+        </div>
+
+        <div id="apiKeysList" class="byok-list">
+          <p class="muted" style="font-size:0.8rem;">Memuat daftar provider...</p>
+        </div>
+
+        <div id="byokFooter" class="byok-footer" style="display:none;">
+          <button type="button" class="btn secondary btn-danger-ghost" id="byokClearAllBtn">Hapus Semua Key Tersimpan</button>
+        </div>
+      </section>
+
+      <!-- TAB: GENERAL -->
+      <section class="drawer-pane" data-pane="general">
+        <div class="settings-row">
+          <div>
+            <div class="settings-label" id="settingsThemeLabel">Tema Gelap</div>
+            <div class="settings-sub">Nyaman untuk sesi belajar malam atau siang</div>
+          </div>
+          <button type="button" class="switch" id="settingsThemeSwitch" role="switch" aria-label="Ganti tema terang/gelap"></button>
+        </div>
+        <div class="info-box">
+          <div class="info-title">Privasi &amp; Sesi Lokal</div>
+          <p class="muted" style="font-size:0.78rem; line-height:1.5;">
+            Riwayat latihan disimpan lokal di browser ini. Sesi aktif dan API key terenkripsi terikat ke cookie sesi anonim browser tanpa perlu membuat akun.
+          </p>
+        </div>
+      </section>
+
+      <!-- TAB: DEVELOPER -->
+      <section class="drawer-pane" data-pane="dev">
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Developer Mode</div>
+            <div class="settings-sub">Panel log pemanggilan AI &amp; paksa provider</div>
+          </div>
+          <button type="button" class="switch" id="settingsDevSwitch" role="switch" aria-label="Aktifkan developer mode"></button>
+        </div>
+        <div class="info-box">
+          <div class="info-title">Status Provider Server</div>
+          <div id="devQuickHealth" class="muted" style="font-size:0.78rem; line-height:1.6;">
+            Tekan tombol di bawah untuk memeriksa status koneksi dan cooldown provider server.
+          </div>
+          <button type="button" class="btn secondary" id="drawerHealthBtn" style="margin-top:10px; width:100%;">Cek Status Provider</button>
+        </div>
+      </section>
+    </div>
+  </aside>
 
   <div id="devOverlay">
     <div id="devPasswordCard">
       <h3>Dev Mode</h3>
-      <p class="muted" style="margin-bottom:10px;">Masukkan password untuk melihat provider AI &amp; log pemanggilan.</p>
+      <p class="muted" style="margin-bottom:10px;">Masukkan password untuk melihat log pemanggilan AI &amp; paksa provider.</p>
       <input type="password" id="devPasswordInput" placeholder="Password">
       <div id="devPasswordError"></div>
       <div class="row" style="gap:8px;">
@@ -78,6 +154,7 @@
           <option value="groq">groq</option>
           <option value="cerebras">cerebras</option>
           <option value="gemini">gemini</option>
+          <option value="openrouter">openrouter</option>
           <option value="mistral">mistral</option>
           <option value="nvidia">nvidia</option>
           <option value="deepseek">deepseek</option>
@@ -89,14 +166,23 @@
         <button class="btn secondary" id="devHealthBtn" style="font-size:0.68rem; padding:6px 10px;" title="Cek status provider">Status</button>
         <button class="btn secondary" id="devClearLogBtn" style="font-size:0.68rem; padding:6px 10px;">Bersihkan log</button>
       </div>
-      <div id="devHealthPanel" style="display:none; padding:8px 12px; font-size:0.72rem; border-top:1px solid var(--border);"></div>
+      <div id="devHealthPanel" style="display:none; padding:8px 0; font-size:0.72rem; border-top:1px solid var(--border-soft);"></div>
     </div>
     <div id="devLogList"></div>
   </div>
 
-  <div id="app"></div>
+  <main id="app"></main>
   <script src="app.js"></script>
   <script>
+    function escapeHtml(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     var Theme = (function () {
       var root = document.documentElement;
       function isLight() { return root.getAttribute("data-theme") === "light"; }
@@ -114,18 +200,15 @@
       function sync() {
         var sw = document.getElementById("settingsThemeSwitch");
         var label = document.getElementById("settingsThemeLabel");
+        var meta = document.querySelector('meta[name="theme-color"]');
         if (sw) sw.classList.toggle("on", isLight());
         if (label) label.textContent = isLight() ? "Tema Terang" : "Tema Gelap";
+        if (meta) meta.setAttribute("content", isLight() ? "#f4f7f5" : "#090e0d");
       }
       return { toggle: toggle, sync: sync };
     })();
 
     var DevMode = (function () {
-      // Lightweight client-side gate — NOT real security (the password
-      // check happens in the browser, visible to anyone who opens
-      // devtools). It's just meant to keep casual cohort-mates from
-      // poking at internals, not to protect anything sensitive. Don't put
-      // real secrets behind this.
       var DEV_PASSWORD = "Admin123";
       var overlay = document.getElementById("devOverlay");
       var panel = document.getElementById("devPanel");
@@ -141,7 +224,7 @@
         try { sessionStorage.setItem("devModeUnlocked", "1"); } catch (e) {}
       }
       function isPanelOpen() { return panel.classList.contains("show"); }
-      function syncSwitch() { devSwitch.classList.toggle("on", isPanelOpen()); }
+      function syncSwitch() { if (devSwitch) devSwitch.classList.toggle("on", isPanelOpen()); }
       function showPanel() {
         window.__devModeOn = true;
         panel.classList.add("show");
@@ -153,11 +236,7 @@
       function hidePanel() {
         panel.classList.remove("show");
         syncSwitch();
-        // __devModeOn deliberately stays true here — closing the log panel
-        // isn't "locking" dev mode again (that needs a page reload), it's
-        // still unlocked for the session; only the panel itself hides.
       }
-
       function toggleFromSettings() {
         if (isPanelOpen()) { hidePanel(); return; }
         if (isUnlocked()) { showPanel(); return; }
@@ -186,30 +265,38 @@
       providerSelect.addEventListener("change", function () {
         window.__forceProvider = providerSelect.value || null;
       });
-
       document.getElementById("devClearLogBtn").addEventListener("click", function () {
         window.__devLog = [];
         renderLog();
       });
 
-      document.getElementById("devHealthBtn").addEventListener("click", async function () {
-        var healthPanel = document.getElementById("devHealthPanel");
-        healthPanel.innerHTML = '<span class="muted">Mengambil status provider...</span>';
-        healthPanel.style.display = "block";
+      async function renderProviderHealth(targetEl) {
+        targetEl.innerHTML = '<span class="muted">Memeriksa status provider...</span>';
         try {
           var res = await fetch("/api/health/providers");
           var data = await res.json();
-          healthPanel.innerHTML = data.providers.map(function (p) {
-            var icon = !p.configured ? "⚫" : p.coolingDown ? "🔴" : "🟢";
-            var label = p.name;
+          targetEl.innerHTML = (data.providers || []).map(function (p) {
+            var active = p.configured || p.byokSaved;
+            var dotCls = !active ? "off" : p.coolingDown ? "cool" : "ok";
+            var badge = p.byokSaved ? ' <span class="health-badge">BYOK</span>' : "";
             var extra = p.coolingDown
-              ? " — cooling " + Math.ceil(p.remainingMs / 1000) + "s"
-              : !p.configured ? " — no key" : "";
-            return '<span style="margin-right:12px;">' + icon + " " + label + extra + "</span>";
+              ? " · cooling " + Math.ceil(p.remainingMs / 1000) + "s"
+              : !active ? " · kosong" : "";
+            return '<span class="health-item"><i class="dot ' + dotCls + '"></i>' + escapeHtml(p.label || p.name) + badge + extra + '</span>';
           }).join("");
         } catch (e) {
-          healthPanel.innerHTML = '<span style="color:var(--red)">Gagal: ' + e.message + '</span>';
+          targetEl.innerHTML = '<span style="color:var(--red)">Gagal: ' + escapeHtml(e.message) + '</span>';
         }
+      }
+
+      document.getElementById("devHealthBtn").addEventListener("click", function () {
+        var el = document.getElementById("devHealthPanel");
+        el.style.display = "flex";
+        renderProviderHealth(el);
+      });
+      document.getElementById("drawerHealthBtn").addEventListener("click", function () {
+        var el = document.getElementById("devQuickHealth");
+        renderProviderHealth(el);
       });
       document.getElementById("devCloseBtn").addEventListener("click", hidePanel);
 
@@ -217,18 +304,18 @@
         var list = document.getElementById("devLogList");
         var log = window.__devLog || [];
         if (!log.length) {
-          list.innerHTML = '<p class="muted" style="font-size:0.75rem;">Belum ada pemanggilan API di sesi ini.</p>';
+          list.innerHTML = '<p class="muted" style="font-size:0.75rem; padding-top:6px;">Belum ada pemanggilan API di sesi ini.</p>';
           return;
         }
         list.innerHTML = log.map(function (e) {
           var cls = e.status === "OK" ? "ok" : "fail";
-          var providerOrStatus = e.status === "OK" ? (e.provider || "-") : "GAGAL";
+          var prov = e.status === "OK" ? (e.provider || "-") : "GAGAL";
           return '<div class="dev-log-entry ' + cls + '">' +
-            '<span class="dev-time">' + e.time + '</span>' +
-            '<span>' + e.endpoint + '</span>' +
-            '<span class="dev-provider">' + providerOrStatus + '</span>' +
+            '<span class="dev-time">' + escapeHtml(e.time) + '</span>' +
+            '<span>' + escapeHtml(e.endpoint) + '</span>' +
+            '<span class="dev-provider">' + escapeHtml(prov) + '</span>' +
             '<span>' + (e.latency != null ? e.latency + "ms" : "") + '</span>' +
-            (e.detail ? '<span class="dev-detail">' + String(e.detail).slice(0, 220) + '</span>' : '') +
+            (e.detail ? '<span class="dev-detail">' + escapeHtml(String(e.detail).slice(0, 240)) + '</span>' : '') +
             '</div>';
         }).join("");
       }
@@ -237,16 +324,11 @@
         if (isPanelOpen()) renderLog();
       });
 
-      // ---- resize handle: drag the top bar to change panel height ----
       (function () {
         var handle = document.getElementById("devResizeHandle");
         var dragging = false;
         function clampHeight(h) {
-          var min = 120, max = window.innerHeight * 0.85;
-          return Math.max(min, Math.min(max, h));
-        }
-        function onMove(clientY) {
-          panel.style.height = clampHeight(window.innerHeight - clientY) + "px";
+          return Math.max(120, Math.min(window.innerHeight * 0.85, h));
         }
         handle.addEventListener("pointerdown", function (e) {
           dragging = true;
@@ -255,93 +337,153 @@
         });
         handle.addEventListener("pointermove", function (e) {
           if (!dragging) return;
-          onMove(e.clientY);
+          panel.style.height = clampHeight(window.innerHeight - e.clientY) + "px";
         });
         function stopDrag() { dragging = false; handle.classList.remove("dragging"); }
         handle.addEventListener("pointerup", stopDrag);
         handle.addEventListener("pointercancel", stopDrag);
       })();
 
-      // Auto-restore panel state if already unlocked from a previous
-      // action this session (e.g. user re-rendered the page). The panel
-      // itself starts CLOSED even if unlocked — only the log list re-opens
-      // on demand, so it never pops back open unexpectedly mid-session —
-      // but dev tags on chat bubbles still show, matching prior behavior.
       if (isUnlocked()) { window.__devModeOn = true; }
       syncSwitch();
-      // Fires on every page load if already unlocked from a previous
-      // action this session, so ApiKeys (below) can reveal its section
-      // without requiring the panel itself to be reopened.
       if (window.__devModeOn) window.dispatchEvent(new Event("devmode:change"));
 
       return { toggleFromSettings: toggleFromSettings };
     })();
 
     var ApiKeys = (function () {
-      // Provider list mirrors server/lib/userKeys.js's PROVIDER_FIELDS —
-      // keep both in sync if a provider is added/removed. "ollama" (local)
-      // is excluded on purpose: it needs no key.
-      var PROVIDERS = [
-        { name: "groq", label: "Groq", fields: [{ key: "apiKey", label: "API Key", type: "password" }] },
-        { name: "cerebras", label: "Cerebras", fields: [{ key: "apiKey", label: "API Key", type: "password" }] },
-        { name: "gemini", label: "Gemini", fields: [{ key: "apiKey", label: "API Key", type: "password" }] },
-        { name: "mistral", label: "Mistral", fields: [{ key: "apiKey", label: "API Key", type: "password" }] },
-        { name: "nvidia", label: "NVIDIA NIM", fields: [{ key: "apiKey", label: "API Key", type: "password" }] },
-        { name: "deepseek", label: "DeepSeek", fields: [{ key: "apiKey", label: "API Key", type: "password" }] },
-        { name: "huggingface", label: "Hugging Face", fields: [{ key: "apiKey", label: "Token", type: "password" }] },
-        {
-          name: "cloudflare",
-          label: "Cloudflare Workers AI",
-          fields: [
-            { key: "accountId", label: "Account ID", type: "text" },
-            { key: "apiToken", label: "API Token", type: "password" },
-          ],
-        },
-        { name: "ollama-cloud", label: "Ollama Cloud", fields: [{ key: "apiKey", label: "API Key", type: "password" }] },
-      ];
-
-      var section = document.getElementById("apiKeysSection");
       var list = document.getElementById("apiKeysList");
-      var loaded = false;
+      var prefsCard = document.getElementById("byokPrefsCard");
+      var prefSelect = document.getElementById("byokPreferredSelect");
+      var fallbackSwitch = document.getElementById("byokFallbackSwitch");
+      var footer = document.getElementById("byokFooter");
+      var statusPill = document.getElementById("aiStatusPill");
+      var statusText = document.getElementById("aiStatusText");
+      var currentState = null;
 
-      function providerRowHtml(p, status) {
-        var saved = status && status.saved;
-        var hint = status && status.hint;
-        var fieldsHtml = p.fields
-          .map(function (f) {
-            return (
-              '<input type="' + f.type + '" data-provider="' + p.name + '" data-field="' + f.key + '" ' +
-              'placeholder="' + f.label + (saved ? " (isi untuk ganti)" : "") + '" style="flex:1; min-width:0;">'
-            );
-          })
-          .join("");
-        return (
-          '<div class="api-key-row" style="margin-bottom:10px;">' +
-            '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">' +
-              '<span style="font-size:0.8rem; font-weight:600;">' + p.label + '</span>' +
-              (saved ? '<span class="muted" style="font-size:0.72rem;">tersimpan ' + (hint || "") + '</span>' : '') +
-            '</div>' +
-            '<div class="row" style="gap:6px;">' +
-              fieldsHtml +
-              '<button class="btn secondary" data-save="' + p.name + '" style="font-size:0.72rem; padding:6px 10px;">Simpan</button>' +
-              (saved ? '<button class="btn secondary" data-remove="' + p.name + '" style="font-size:0.72rem; padding:6px 10px;">Hapus</button>' : '') +
-            '</div>' +
-            '<p class="muted api-key-err" data-err-for="' + p.name + '" style="display:none; color:var(--red); font-size:0.72rem; margin-top:4px;"></p>' +
-          '</div>'
-        );
+      function updatePill(data) {
+        if (!statusPill || !statusText) return;
+        if (data && data.savedCount > 0) {
+          statusPill.classList.add("is-byok");
+          var pref = data.preferences && data.preferences.preferredProvider;
+          statusText.textContent = pref
+            ? "BYOK · " + pref
+            : "BYOK · " + data.savedCount + " key";
+        } else {
+          statusPill.classList.remove("is-byok");
+          statusText.textContent = "Server AI";
+        }
       }
 
-      function render(statusByProvider) {
-        list.innerHTML = PROVIDERS.map(function (p) {
-          return providerRowHtml(p, statusByProvider[p.name]);
+      function renderPrefs(data) {
+        var providers = data.providers || {};
+        var prefs = data.preferences || { preferredProvider: "", fallbackToServer: true };
+        var opts = ['<option value="">Otomatis (BYOK → Server)</option>'];
+        Object.keys(providers).forEach(function (name) {
+          var p = providers[name];
+          var tag = p.saved ? " (BYOK)" : "";
+          opts.push('<option value="' + escapeHtml(name) + '">' + escapeHtml(p.label + tag) + '</option>');
+        });
+        opts.push('<option value="ollama">Ollama (Lokal)</option>');
+        prefSelect.innerHTML = opts.join("");
+        prefSelect.value = prefs.preferredProvider || "";
+        fallbackSwitch.classList.toggle("on", prefs.fallbackToServer !== false);
+        prefsCard.style.display = "block";
+        footer.style.display = data.savedCount > 0 ? "block" : "none";
+      }
+
+      function cardHtml(name, p) {
+        var saved = !!p.saved;
+        var statusHtml = saved
+          ? (p.decryptError
+              ? '<span class="byok-badge warn">perlu simpan ulang</span>'
+              : '<span class="byok-badge saved">aktif ' + escapeHtml(p.hint || "") + '</span>')
+          : '<span class="byok-badge">' + escapeHtml(p.freeTier || "Opsional") + '</span>';
+
+        var fieldsHtml = (p.fields || []).map(function (f) {
+          var isPw = f.type === "password";
+          return '<div class="byok-field">' +
+            '<label>' + escapeHtml(f.label) + '</label>' +
+            '<div class="byok-input-wrap">' +
+              '<input type="' + (isPw ? "password" : "text") + '" data-provider="' + escapeHtml(name) + '" data-field="' + escapeHtml(f.key) + '" ' +
+              'placeholder="' + escapeHtml(saved ? "Isi untuk mengganti (" + (p.hint || "tersimpan") + ")" : (f.placeholder || f.label)) + '" autocomplete="off" spellcheck="false">' +
+              (isPw ? '<button type="button" class="pw-toggle" data-toggle-pw aria-label="Tampilkan/sembunyikan key" title="Tampilkan">👁</button>' : '') +
+            '</div>' +
+          '</div>';
         }).join("");
 
+        return '<article class="byok-card' + (saved ? " is-saved" : "") + '" data-card="' + escapeHtml(name) + '">' +
+          '<div class="byok-card-head">' +
+            '<div class="byok-title-wrap">' +
+              '<span class="byok-name">' + escapeHtml(p.label) + '</span>' +
+              '<a class="byok-link" href="' + escapeHtml(p.docsUrl) + '" target="_blank" rel="noopener noreferrer">Dapatkan key ↗</a>' +
+            '</div>' +
+            statusHtml +
+          '</div>' +
+          '<div class="byok-card-body">' +
+            fieldsHtml +
+            '<div class="byok-field">' +
+              '<label>Model Kustom <span class="muted">(opsional)</span></label>' +
+              '<input type="text" data-provider="' + escapeHtml(name) + '" data-field="model" value="' + escapeHtml(p.model || "") + '" placeholder="Default: ' + escapeHtml(p.defaultModel || "") + '" autocomplete="off" spellcheck="false">' +
+            '</div>' +
+            '<div class="byok-actions">' +
+              '<button type="button" class="btn secondary btn-sm" data-test="' + escapeHtml(name) + '">Test</button>' +
+              '<button type="button" class="btn btn-sm" data-save="' + escapeHtml(name) + '">Simpan</button>' +
+              (saved ? '<button type="button" class="btn secondary btn-sm btn-danger-ghost" data-remove="' + escapeHtml(name) + '">Hapus</button>' : '') +
+            '</div>' +
+            '<div class="byok-feedback" data-feedback-for="' + escapeHtml(name) + '" aria-live="polite"></div>' +
+          '</div>' +
+        '</article>';
+      }
+
+      function setFeedback(provider, msg, type) {
+        var el = list.querySelector('[data-feedback-for="' + provider + '"]');
+        if (!el) return;
+        el.textContent = msg || "";
+        el.className = "byok-feedback" + (type ? " " + type : "");
+        el.style.display = msg ? "block" : "none";
+      }
+
+      function render(data) {
+        currentState = data;
+        updatePill(data);
+        if (!data.configured) {
+          prefsCard.style.display = "none";
+          footer.style.display = "none";
+          list.innerHTML = '<div class="info-box"><div class="info-title">BYOK Belum Aktif di Server</div><p class="muted" style="font-size:0.78rem; line-height:1.5;">Set <code>SESSION_SECRET</code> dan <code>KEY_ENCRYPTION_SECRET</code> di file <code>.env</code> server untuk mengaktifkan penyimpanan API key terenkripsi.</p></div>';
+          return;
+        }
+        renderPrefs(data);
+        var providers = data.providers || {};
+        list.innerHTML = Object.keys(providers).map(function (name) {
+          return cardHtml(name, providers[name]);
+        }).join("");
+
+        list.querySelectorAll("[data-toggle-pw]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var inp = btn.previousElementSibling;
+            if (!inp) return;
+            inp.type = inp.type === "password" ? "text" : "password";
+            btn.classList.toggle("active", inp.type === "text");
+          });
+        });
         list.querySelectorAll("[data-save]").forEach(function (btn) {
-          btn.addEventListener("click", function () { save(btn.dataset.save); });
+          btn.addEventListener("click", function () { save(btn.dataset.save, btn); });
+        });
+        list.querySelectorAll("[data-test]").forEach(function (btn) {
+          btn.addEventListener("click", function () { test(btn.dataset.test, btn); });
         });
         list.querySelectorAll("[data-remove]").forEach(function (btn) {
           btn.addEventListener("click", function () { remove(btn.dataset.remove); });
         });
+      }
+
+      function collectFields(provider) {
+        var body = {};
+        list.querySelectorAll('[data-provider="' + provider + '"]').forEach(function (inp) {
+          body[inp.dataset.field] = inp.value;
+        });
+        return body;
       }
 
       async function load() {
@@ -349,24 +491,16 @@
           var res = await fetch("/api/keys/status");
           var data = await res.json();
           if (!res.ok) throw new Error(data.error || "Gagal memuat status API key.");
-          if (!data.configured) {
-            list.innerHTML = '<p class="muted" style="font-size:0.75rem;">Fitur ini belum dikonfigurasi di server (perlu KEY_ENCRYPTION_SECRET di .env).</p>';
-            return;
-          }
-          render(data.providers || {});
-          loaded = true;
+          render(data);
         } catch (e) {
-          list.innerHTML = '<p class="muted" style="font-size:0.75rem; color:var(--red);">' + e.message + '</p>';
+          list.innerHTML = '<p class="byok-feedback error" style="display:block;">' + escapeHtml(e.message) + '</p>';
         }
       }
 
-      async function save(provider) {
-        var errEl = list.querySelector('[data-err-for="' + provider + '"]');
-        errEl.style.display = "none";
-        var body = {};
-        list.querySelectorAll('[data-provider="' + provider + '"]').forEach(function (input) {
-          body[input.dataset.field] = input.value;
-        });
+      async function save(provider, btn) {
+        var body = collectFields(provider);
+        btn.disabled = true;
+        setFeedback(provider, "Menyimpan...", "muted");
         try {
           var res = await fetch("/api/keys/" + encodeURIComponent(provider), {
             method: "POST",
@@ -375,58 +509,133 @@
           });
           var data = await res.json();
           if (!res.ok) throw new Error(data.error || "Gagal menyimpan.");
-          load();
+          render(data.status);
+          setFeedback(provider, "Tersimpan & terenkripsi.", "ok");
         } catch (e) {
-          errEl.textContent = e.message;
-          errEl.style.display = "block";
+          setFeedback(provider, e.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function test(provider, btn) {
+        var body = collectFields(provider);
+        btn.disabled = true;
+        setFeedback(provider, "Menguji koneksi...", "muted");
+        try {
+          var res = await fetch("/api/keys/" + encodeURIComponent(provider) + "/test", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          var data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || "Tes gagal.");
+          }
+          setFeedback(provider, "Terhubung · " + data.latencyMs + "ms · " + data.model, "ok");
+        } catch (e) {
+          setFeedback(provider, e.message, "error");
+        } finally {
+          btn.disabled = false;
         }
       }
 
       async function remove(provider) {
         try {
-          await fetch("/api/keys/" + encodeURIComponent(provider), { method: "DELETE" });
-          load();
+          var res = await fetch("/api/keys/" + encodeURIComponent(provider), { method: "DELETE" });
+          var data = await res.json();
+          if (data.status) render(data.status);
+          else load();
         } catch (e) {}
       }
 
-      function syncVisibility() {
-        var on = !!window.__devModeOn;
-        section.style.display = on ? "block" : "none";
-        if (on && !loaded) load();
+      async function updatePrefs(patch) {
+        try {
+          var res = await fetch("/api/keys/preferences", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patch),
+          });
+          var data = await res.json();
+          if (res.ok && currentState) {
+            currentState.preferences = data.preferences;
+            updatePill(currentState);
+          }
+        } catch (e) {}
       }
 
-      window.addEventListener("devmode:change", syncVisibility);
-      syncVisibility(); // covers the case where devmode was already unlocked before this listener attached
+      prefSelect.addEventListener("change", function () {
+        updatePrefs({ preferredProvider: prefSelect.value });
+      });
+      fallbackSwitch.addEventListener("click", function () {
+        var next = !fallbackSwitch.classList.contains("on");
+        fallbackSwitch.classList.toggle("on", next);
+        updatePrefs({ fallbackToServer: next });
+      });
+      document.getElementById("byokClearAllBtn").addEventListener("click", async function () {
+        if (!confirm("Hapus semua API key BYOK yang tersimpan di browser ini?")) return;
+        try {
+          var res = await fetch("/api/keys", { method: "DELETE" });
+          var data = await res.json();
+          if (data.status) render(data.status);
+        } catch (e) {}
+      });
 
-      return { syncVisibility: syncVisibility };
+      // Load status silently on boot so topbar pill immediately reflects BYOK state.
+      load();
+      return { load: load };
     })();
 
     var SettingsPanel = (function () {
       var toggleBtn = document.getElementById("settingsToggle");
+      var aiPill = document.getElementById("aiStatusPill");
+      var closeBtn = document.getElementById("settingsCloseBtn");
       var overlay = document.getElementById("settingsOverlay");
       var panel = document.getElementById("settingsPanel");
-      function show() {
+      var tabs = panel.querySelectorAll(".drawer-tab");
+      var panes = panel.querySelectorAll(".drawer-pane");
+
+      function selectTab(name) {
+        tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.tab === name); });
+        panes.forEach(function (p) { p.classList.toggle("active", p.dataset.pane === name); });
+      }
+      function show(tabName) {
+        if (tabName) selectTab(tabName);
         overlay.classList.add("show");
         panel.classList.add("show");
         toggleBtn.classList.add("on");
+        document.body.classList.add("drawer-open");
       }
       function hide() {
         overlay.classList.remove("show");
         panel.classList.remove("show");
         toggleBtn.classList.remove("on");
+        document.body.classList.remove("drawer-open");
       }
       function toggle() { panel.classList.contains("show") ? hide() : show(); }
+
+      tabs.forEach(function (t) {
+        t.addEventListener("click", function () { selectTab(t.dataset.tab); });
+      });
       toggleBtn.addEventListener("click", toggle);
+      aiPill.addEventListener("click", function () { show("byok"); });
+      closeBtn.addEventListener("click", hide);
       overlay.addEventListener("click", hide);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && panel.classList.contains("show")) hide();
+      });
+      document.getElementById("themeQuickBtn").addEventListener("click", function () { Theme.toggle(); });
       document.getElementById("settingsThemeSwitch").addEventListener("click", function () { Theme.toggle(); });
       document.getElementById("settingsDevSwitch").addEventListener("click", function () { DevMode.toggleFromSettings(); });
+      document.getElementById("brandHome").addEventListener("click", function (e) {
+        e.preventDefault();
+        if (typeof showLanding === "function") showLanding();
+      });
       return { show: show, hide: hide };
     })();
 
     Theme.sync();
 
-    // PWA: daftarkan service worker — cache app shell saja, /api/* tidak
-    // pernah di-cache (lihat sw.js), jadi data kasus selalu live.
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
         navigator.serviceWorker.register("sw.js").catch(function () {});

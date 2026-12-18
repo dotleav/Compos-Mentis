@@ -2,20 +2,24 @@
  * Encrypts small secrets (user-supplied API keys) before they ever touch
  * disk. See server/lib/userKeys.js for what uses this.
  *
- * AES-256-GCM: a fresh random 12-byte IV per encryption call (GCM requires
- * this — reusing an IV with the same key breaks its security guarantees
- * entirely, so it's regenerated every call, never cached/reused), plus the
- * GCM auth tag, so tampering with the ciphertext on disk is detectable, not
- * just invisible. The key itself is derived from KEY_ENCRYPTION_SECRET via
- * scrypt (a KDF meant for this — it's deliberately slow/memory-hard,
- * unlike a plain hash, which matters if that env var is ever a short
- * human-chosen passphrase rather than truly random bytes).
+ * AES-256-GCM with a fresh random 12-byte IV per encryption call and a 16-byte
+ * auth tag so tampering is detectable. Key derivation uses scryptSync with a
+ * bounded in-memory cache keyed by (secretHash, saltHex) so repeated decrypts
+ * of the same stored keys on every chat request do NOT block the Node event
+ * loop (~100ms+ per key without caching).
  */
 
 const crypto = require("crypto");
 
+const KEY_CACHE_MAX = 256;
+const _keyCache = new Map();
+
 function isConfigured() {
   return !!process.env.KEY_ENCRYPTION_SECRET;
+}
+
+function secretFingerprint(secret) {
+  return crypto.createHash("sha256").update(secret).digest("hex").slice(0, 16);
 }
 
 function deriveKey(salt) {
@@ -25,7 +29,17 @@ function deriveKey(salt) {
       "KEY_ENCRYPTION_SECRET belum diset di .env — wajib supaya API key pengguna bisa dienkripsi sebelum disimpan. Isi dengan string acak panjang (mis. hasil `openssl rand -hex 32`)."
     );
   }
-  return crypto.scryptSync(secret, salt, 32);
+  const cacheKey = `${secretFingerprint(secret)}:${salt.toString("hex")}`;
+  const cached = _keyCache.get(cacheKey);
+  if (cached) return cached;
+
+  const key = crypto.scryptSync(secret, salt, 32);
+  if (_keyCache.size >= KEY_CACHE_MAX) {
+    const oldest = _keyCache.keys().next().value;
+    _keyCache.delete(oldest);
+  }
+  _keyCache.set(cacheKey, key);
+  return key;
 }
 
 /** Returns a single opaque base64 string bundling salt+iv+tag+ciphertext —
@@ -41,7 +55,13 @@ function encrypt(plaintext) {
 }
 
 function decrypt(blob) {
+  if (!blob || typeof blob !== "string") {
+    throw new Error("Invalid encrypted blob");
+  }
   const buf = Buffer.from(blob, "base64");
+  if (buf.length < 44) {
+    throw new Error("Encrypted payload truncated");
+  }
   const salt = buf.subarray(0, 16);
   const iv = buf.subarray(16, 28);
   const tag = buf.subarray(28, 44);

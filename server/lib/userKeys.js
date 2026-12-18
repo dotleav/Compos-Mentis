@@ -1,21 +1,16 @@
 /**
- * Per-browser-session storage for "bring your own API key" (Dev Mode ->
- * Settings -> API key sendiri). Lets someone run the app against THEIR OWN
- * provider quota instead of this server's .env keys, without ever needing
- * shell/file access to the deployment.
+ * Per-browser-session storage for "Bring Your Own API Key" (BYOK).
  *
- * Isolation: keyed by req.sessionId (server/lib/session.js) — one signed
- * cookie per browser, so two people using the same deployed instance never
- * see or overwrite each other's keys. This is "per-user" in the sense this
- * app can support (no login system) — see session.js for the honest
- * caveats on what that cookie does and doesn't protect against.
+ * Isolation: keyed by req.sessionId (signed httpOnly cookie, session.js).
+ * Secrecy: every credential field is encrypted with AES-256-GCM (secretBox.js)
+ * before writing to data/sessions/<sessionId>/api-keys.json. Decrypted values
+ * exist only in memory during a single upstream request and are never logged
+ * or sent back to the browser.
  *
- * Secrecy: every key is AES-256-GCM encrypted (server/lib/secretBox.js)
- * before it's written to disk, under data/sessions/<sessionId>/api-keys.json
- * (gitignored — see .gitignore). Decrypted keys exist only in memory for the
- * lifetime of a single chat()/exam() call and are NEVER sent back to the
- * client — getStatus() below only ever returns booleans + a last-4-chars
- * hint, never the key itself. Nothing here is ever console.logged.
+ * Ergonomics & preferences:
+ * - Each provider supports an optional custom `model` override (plaintext).
+ * - Users can choose a `preferredProvider` (tried first, still falls back!)
+ *   and toggle `fallbackToServer` (default true) without unlocking Dev Mode.
  */
 
 const fs = require("fs");
@@ -24,20 +19,85 @@ const secretBox = require("./secretBox");
 
 const SESSIONS_DIR = path.join(__dirname, "..", "..", "data", "sessions");
 
-// Which providers accept a user-supplied key, and which field(s) each one
-// needs. Must stay in sync with the provider names in server/lib/providers.js.
-// Local "ollama" is deliberately excluded — it needs no key at all.
-const PROVIDER_FIELDS = {
-  groq: ["apiKey"],
-  cerebras: ["apiKey"],
-  gemini: ["apiKey"],
-  mistral: ["apiKey"],
-  nvidia: ["apiKey"],
-  deepseek: ["apiKey"],
-  huggingface: ["apiKey"],
-  cloudflare: ["accountId", "apiToken"],
-  "ollama-cloud": ["apiKey"],
+const PROVIDER_META = {
+  groq: {
+    label: "Groq",
+    docsUrl: "https://console.groq.com/keys",
+    defaultModel: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "gsk_..." }],
+    freeTier: "Gratis, sangat cepat",
+  },
+  cerebras: {
+    label: "Cerebras",
+    docsUrl: "https://cloud.cerebras.ai",
+    defaultModel: process.env.CEREBRAS_MODEL || "gpt-oss-120b",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "csk-..." }],
+    freeTier: "Gratis, inferensi kilat",
+  },
+  gemini: {
+    label: "Google Gemini",
+    docsUrl: "https://aistudio.google.com/apikey",
+    defaultModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "AIza..." }],
+    freeTier: "Gratis, Bahasa Indonesia bagus",
+  },
+  openrouter: {
+    label: "OpenRouter",
+    docsUrl: "https://openrouter.ai/keys",
+    defaultModel: process.env.OPENROUTER_MODEL || "meta-llama/llama-3.1-8b-instruct:free",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "sk-or-..." }],
+    freeTier: "Banyak model :free",
+  },
+  mistral: {
+    label: "Mistral",
+    docsUrl: "https://console.mistral.ai/api-keys",
+    defaultModel: process.env.MISTRAL_MODEL || "mistral-small-latest",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "..." }],
+    freeTier: "Tier eksperimen gratis",
+  },
+  nvidia: {
+    label: "NVIDIA NIM",
+    docsUrl: "https://build.nvidia.com",
+    defaultModel: process.env.NVIDIA_MODEL || "nvidia/nvidia-nemotron-nano-9b-v2",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "nvapi-..." }],
+    freeTier: "Free trial API catalog",
+  },
+  deepseek: {
+    label: "DeepSeek",
+    docsUrl: "https://platform.deepseek.com/api_keys",
+    defaultModel: process.env.DEEPSEEK_MODEL || "deepseek-v4-flash",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "sk-..." }],
+    freeTier: "Pay-as-you-go murah",
+  },
+  huggingface: {
+    label: "Hugging Face",
+    docsUrl: "https://huggingface.co/settings/tokens",
+    defaultModel: process.env.HF_MODEL || "openai/gpt-oss-120b",
+    fields: [{ key: "apiKey", label: "Access Token", type: "password", placeholder: "hf_..." }],
+    freeTier: "Kredit bulanan gratis",
+  },
+  cloudflare: {
+    label: "Cloudflare Workers AI",
+    docsUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    defaultModel: process.env.CLOUDFLARE_MODEL || "@cf/meta/llama-3.1-8b-instruct",
+    fields: [
+      { key: "accountId", label: "Account ID", type: "text", placeholder: "32-char hex" },
+      { key: "apiToken", label: "API Token", type: "password", placeholder: "..." },
+    ],
+    freeTier: "10K neuron/hari (reset harian)",
+  },
+  "ollama-cloud": {
+    label: "Ollama Cloud",
+    docsUrl: "https://ollama.com/settings/api-keys",
+    defaultModel: process.env.OLLAMA_CLOUD_MODEL || "llama3.3",
+    fields: [{ key: "apiKey", label: "API Key", type: "password", placeholder: "..." }],
+    freeTier: "Reset tiap 5 jam / 7 hari",
+  },
 };
+
+const PROVIDER_FIELDS = Object.fromEntries(
+  Object.entries(PROVIDER_META).map(([k, v]) => [k, v.fields.map((f) => f.key)])
+);
 
 function isConfigured() {
   return secretBox.isConfigured();
@@ -48,49 +108,144 @@ function fileFor(sessionId) {
 }
 
 function readRaw(sessionId) {
+  if (!sessionId) return {};
   const f = fileFor(sessionId);
   if (!fs.existsSync(f)) return {};
   try {
-    return JSON.parse(fs.readFileSync(f, "utf-8"));
+    const parsed = JSON.parse(fs.readFileSync(f, "utf-8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
-    return {}; // corrupt file shouldn't take the feature down
+    return {};
   }
 }
 
 function writeRaw(sessionId, obj) {
   const dir = path.dirname(fileFor(sessionId));
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(fileFor(sessionId), JSON.stringify(obj, null, 2), "utf-8");
+  fs.writeFileSync(fileFor(sessionId), JSON.stringify(obj, null, 2), { encoding: "utf-8", mode: 0o600 });
 }
 
-/** Client-safe summary: which providers have a saved key, plus just enough
- * of a hint (last 4 chars of the FIRST field) to recognize "yep that's the
- * key I meant" — never enough to reconstruct or reuse it. */
-function getStatus(sessionId) {
-  const raw = readRaw(sessionId);
-  const providers = {};
-  for (const name of Object.keys(PROVIDER_FIELDS)) {
-    const entry = raw[name];
-    if (entry) {
-      const firstField = PROVIDER_FIELDS[name][0];
-      let hint = null;
-      try {
-        const val = secretBox.decrypt(entry[firstField]);
-        hint = val.length > 4 ? `••••${val.slice(-4)}` : "••••";
-      } catch {
-        hint = null; // e.g. KEY_ENCRYPTION_SECRET rotated since this was saved
-      }
-      providers[name] = { saved: true, hint };
-    } else {
-      providers[name] = { saved: false, hint: null };
+function maskValue(val) {
+  if (!val) return "••••";
+  return val.length > 4 ? `••••${val.slice(-4)}` : "••••";
+}
+
+function normalizeStore(raw) {
+  // Backwards-compatible with v1 flat format ({ groq: { apiKey: enc } }).
+  if (raw && (raw._version === 2 || raw._keys || raw._prefs)) {
+    return {
+      _version: 2,
+      _keys: raw._keys && typeof raw._keys === "object" ? { ...raw._keys } : {},
+      _prefs: {
+        preferredProvider: raw._prefs?.preferredProvider || "",
+        fallbackToServer: raw._prefs?.fallbackToServer !== false,
+      },
+    };
+  }
+  const keys = {};
+  for (const [k, v] of Object.entries(raw || {})) {
+    if (PROVIDER_FIELDS[k] && v && typeof v === "object") {
+      keys[k] = v;
     }
   }
-  return { configured: isConfigured(), providers };
+  return {
+    _version: 2,
+    _keys: keys,
+    _prefs: {
+      preferredProvider: "",
+      fallbackToServer: true,
+    },
+  };
 }
 
-/** Saves one provider's key(s), encrypted field-by-field. `values` is a
- * plain object matching PROVIDER_FIELDS[provider], e.g. { apiKey: "sk-..." }
- * or, for cloudflare, { accountId: "...", apiToken: "..." }. */
+function getPreferences(sessionId) {
+  const store = normalizeStore(readRaw(sessionId));
+  return store._prefs;
+}
+
+function setPreferences(sessionId, patch = {}) {
+  const store = normalizeStore(readRaw(sessionId));
+  if (Object.prototype.hasOwnProperty.call(patch, "preferredProvider")) {
+    const pp = String(patch.preferredProvider || "").trim();
+    if (pp && !PROVIDER_META[pp] && pp !== "ollama") {
+      throw new Error(`Provider "${pp}" tidak dikenal.`);
+    }
+    store._prefs.preferredProvider = pp;
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "fallbackToServer")) {
+    store._prefs.fallbackToServer = !!patch.fallbackToServer;
+  }
+  writeRaw(sessionId, store);
+  return store._prefs;
+}
+
+function getStatus(sessionId) {
+  const store = normalizeStore(readRaw(sessionId));
+  const providers = {};
+  let savedCount = 0;
+
+  for (const [name, meta] of Object.entries(PROVIDER_META)) {
+    const entry = store._keys[name];
+    if (entry && entry.encrypted) {
+      savedCount++;
+      const hintField = name === "cloudflare" ? "apiToken" : meta.fields[0].key;
+      let hint = null;
+      let decryptError = false;
+      try {
+        hint = maskValue(secretBox.decrypt(entry.encrypted[hintField]));
+      } catch {
+        decryptError = true;
+      }
+      providers[name] = {
+        ...meta,
+        name,
+        saved: true,
+        hint,
+        decryptError,
+        model: entry.model || "",
+        updatedAt: entry.updatedAt || null,
+      };
+    } else if (entry && typeof entry === "object") {
+      // Legacy v1 entry shape
+      savedCount++;
+      const hintField = name === "cloudflare" ? "apiToken" : meta.fields[0].key;
+      let hint = null;
+      let decryptError = false;
+      try {
+        hint = maskValue(secretBox.decrypt(entry[hintField]));
+      } catch {
+        decryptError = true;
+      }
+      providers[name] = {
+        ...meta,
+        name,
+        saved: true,
+        hint,
+        decryptError,
+        model: entry.model || "",
+        updatedAt: null,
+      };
+    } else {
+      providers[name] = {
+        ...meta,
+        name,
+        saved: false,
+        hint: null,
+        decryptError: false,
+        model: "",
+        updatedAt: null,
+      };
+    }
+  }
+
+  return {
+    configured: isConfigured(),
+    savedCount,
+    preferences: store._prefs,
+    providers,
+  };
+}
+
 function setKey(sessionId, provider, values) {
   if (!isConfigured()) {
     throw new Error(
@@ -102,53 +257,88 @@ function setKey(sessionId, provider, values) {
 
   const encrypted = {};
   for (const field of fields) {
-    const v = (values && values[field] ? String(values[field]) : "").trim();
+    const v = values && values[field] != null ? String(values[field]).trim() : "";
     if (!v) throw new Error(`Field "${field}" untuk ${provider} tidak boleh kosong.`);
     encrypted[field] = secretBox.encrypt(v);
   }
 
-  const raw = readRaw(sessionId);
-  raw[provider] = encrypted;
-  writeRaw(sessionId, raw);
+  const model = values && values.model != null ? String(values.model).trim().slice(0, 120) : "";
+
+  const store = normalizeStore(readRaw(sessionId));
+  store._keys[provider] = {
+    encrypted,
+    model,
+    updatedAt: new Date().toISOString(),
+  };
+  writeRaw(sessionId, store);
 }
 
 function removeKey(sessionId, provider) {
-  const raw = readRaw(sessionId);
-  if (!raw[provider]) return false;
-  delete raw[provider];
-  writeRaw(sessionId, raw);
+  const store = normalizeStore(readRaw(sessionId));
+  if (!store._keys[provider]) return false;
+  delete store._keys[provider];
+  if (store._prefs.preferredProvider === provider) {
+    store._prefs.preferredProvider = "";
+  }
+  writeRaw(sessionId, store);
   return true;
 }
 
-/** Decrypts every saved key for this session into the shape
- * server/lib/providers.js's chat({ userKeys }) expects:
- *   { groq: { apiKey: "..." }, cloudflare: { accountId, apiToken }, ... }
- * Used internally per-request only — never returned to the client. */
+function clearAll(sessionId) {
+  const store = normalizeStore(readRaw(sessionId));
+  const count = Object.keys(store._keys).length;
+  store._keys = {};
+  store._prefs.preferredProvider = "";
+  writeRaw(sessionId, store);
+  return count;
+}
+
+/** Decrypts saved keys into { [provider]: { ...fields, model } } for one request. */
 function getDecrypted(sessionId) {
-  if (!isConfigured()) return {};
-  const raw = readRaw(sessionId);
+  if (!isConfigured() || !sessionId) return {};
+  const store = normalizeStore(readRaw(sessionId));
   const out = {};
-  for (const [provider, encrypted] of Object.entries(raw)) {
+
+  for (const [provider, rawEntry] of Object.entries(store._keys)) {
     const fields = PROVIDER_FIELDS[provider];
-    if (!fields) continue;
+    if (!fields || !rawEntry) continue;
+    const encrypted = rawEntry.encrypted || rawEntry;
     try {
       const values = {};
-      for (const field of fields) values[field] = secretBox.decrypt(encrypted[field]);
+      for (const field of fields) {
+        values[field] = secretBox.decrypt(encrypted[field]);
+      }
+      if (rawEntry.model) values.model = rawEntry.model;
       out[provider] = values;
     } catch {
-      // KEY_ENCRYPTION_SECRET rotated, or the file was tampered with —
-      // skip this provider's override rather than crash the request; the
-      // env-based fallback in providers.js still applies.
+      // KEY_ENCRYPTION_SECRET rotated or tampered — skip gracefully.
     }
   }
   return out;
 }
 
+/** Helper passed into providers.js chat() / chatStream() */
+function getRequestContext(req) {
+  if (!req || !req.sessionConfigured || !req.sessionId) {
+    return { sessionId: null, userKeys: {}, preferences: { preferredProvider: "", fallbackToServer: true } };
+  }
+  return {
+    sessionId: req.sessionId,
+    userKeys: getDecrypted(req.sessionId),
+    preferences: getPreferences(req.sessionId),
+  };
+}
+
 module.exports = {
+  PROVIDER_META,
   PROVIDER_FIELDS,
   isConfigured,
   getStatus,
+  getPreferences,
+  setPreferences,
   setKey,
   removeKey,
+  clearAll,
   getDecrypted,
+  getRequestContext,
 };
