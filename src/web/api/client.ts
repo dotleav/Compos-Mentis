@@ -132,6 +132,32 @@ export async function streamAnamnesis(
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let gotDone = false;
+
+  const handleLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) return;
+    const evt = JSON.parse(trimmed.slice(5).trim()) as {
+      delta?: string;
+      done?: boolean;
+      provider?: string;
+      model?: string;
+      error?: string;
+    };
+    if (evt.error) throw new Error(evt.error);
+    if (evt.delta) callbacks.onDelta(evt.delta);
+    if (evt.done) {
+      gotDone = true;
+      emitLog({
+        time: new Date().toLocaleTimeString("id-ID"),
+        endpoint: "/chat/anamnesis-stream",
+        status: "OK",
+        provider: evt.provider ?? null,
+        latency: Math.round(performance.now() - started),
+      });
+      callbacks.onDone({ provider: evt.provider || "-", model: evt.model || "-" });
+    }
+  };
 
   while (true) {
     const { done, value } = await reader.read();
@@ -139,28 +165,19 @@ export async function streamAnamnesis(
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() || "";
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const evt = JSON.parse(trimmed.slice(5).trim()) as {
-        delta?: string;
-        done?: boolean;
-        provider?: string;
-        model?: string;
-        error?: string;
-      };
-      if (evt.error) throw new Error(evt.error);
-      if (evt.delta) callbacks.onDelta(evt.delta);
-      if (evt.done) {
-        emitLog({
-          time: new Date().toLocaleTimeString("id-ID"),
-          endpoint: "/chat/anamnesis-stream",
-          status: "OK",
-          provider: evt.provider ?? null,
-          latency: Math.round(performance.now() - started),
-        });
-        callbacks.onDone({ provider: evt.provider || "-", model: evt.model || "-" });
-      }
-    }
+    for (const line of lines) handleLine(line);
+  }
+  if (buffer.trim()) handleLine(buffer);
+
+  if (!gotDone) {
+    emitLog({
+      time: new Date().toLocaleTimeString("id-ID"),
+      endpoint: "/chat/anamnesis-stream",
+      status: "GAGAL",
+      provider: null,
+      latency: Math.round(performance.now() - started),
+      detail: "Stream berakhir tanpa respons.",
+    });
+    throw new Error("Koneksi ke pasien AI terputus tanpa respons.");
   }
 }

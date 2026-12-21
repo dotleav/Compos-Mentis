@@ -443,7 +443,7 @@ textarea { resize: vertical; }
 .byok-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border-soft); }
 .byok-name { font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700; }
 .byok-link { font-size: 0.7rem; color: var(--accent); text-decoration: none; }
-.badge { font-family: var(--font-mono); font-size: 0.65rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+.badge { font-family: var(--font-mono); font-size: 0.65rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; flex-shrink: 0; }
 .badge.ok { color: var(--accent); border-color: var(--accent-dim); background: var(--accent-soft); }
 .badge.warn { color: var(--amber); border-color: var(--amber); }
 .byok-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
