@@ -1,15 +1,10 @@
 import type {
-  ByokPreferences,
-  ByokProviderId,
-  ByokStatusResponse,
   ClientCase,
   EmergencyActionResult,
   EmpathyResult,
   EvaluationResult,
   FindingResult,
   ProviderHealthItem,
-  ProviderId,
-  TestKeyResponse,
 } from "@shared/types";
 
 export interface DevLogEntry {
@@ -33,26 +28,35 @@ function emitLog(entry: DevLogEntry) {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const started = performance.now();
-  try {
-    const res = await fetch(`/api${path}`, {
-      headers: { "Content-Type": "application/json" },
-      ...init,
+  const res = await fetch(`/api${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  const latency = Math.round(performance.now() - started);
+  const data = (await res.json().catch(() => ({}))) as T & {
+    error?: string;
+    detail?: string;
+    _provider?: string;
+  };
+  if (!res.ok) {
+    emitLog({
+      time: new Date().toLocaleTimeString("id-ID"),
+      endpoint: path,
+      status: "GAGAL",
+      provider: null,
+      latency,
+      detail: data.detail || data.error,
     });
-    const latency = Math.round(performance.now() - started);
-    const data = (await res.json().catch(() => ({}))) as T & {
-      error?: string;
-      detail?: string;
-      _provider?: string;
-    };
-    if (!res.ok) {
-      emitLog({ time: new Date().toLocaleTimeString("id-ID"), endpoint: path, status: "GAGAL", provider: null, latency, detail: data.detail || data.error });
-      throw new Error(data.error || `HTTP ${res.status}`);
-    }
-    emitLog({ time: new Date().toLocaleTimeString("id-ID"), endpoint: path, status: "OK", provider: data._provider ?? null, latency });
-    return data;
-  } catch (err) {
-    throw err;
+    throw new Error(data.error || `HTTP ${res.status}`);
   }
+  emitLog({
+    time: new Date().toLocaleTimeString("id-ID"),
+    endpoint: path,
+    status: "OK",
+    provider: data._provider ?? null,
+    latency,
+  });
+  return data;
 }
 
 export const api = {
@@ -72,52 +76,34 @@ export const api = {
     step: "pf" | "penunjang";
     query: string;
     done: string[];
-    forceProvider?: ProviderId;
-  }) => request<{ matched: string[]; results: FindingResult[]; _provider?: string; _byok?: boolean }>("/exam/perform", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  }),
+  }) =>
+    request<{ matched: string[]; results: FindingResult[]; _provider?: string; _model?: string }>("/exam/perform", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   emergencyExam: (payload: {
     kategori: string;
     id: string;
     query: string;
     done: string[];
-    forceProvider?: ProviderId;
-  }) => request<{ matched: string[]; results: FindingResult[]; _provider?: string }>("/emergency/periksa", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  }),
+  }) =>
+    request<{ matched: string[]; results: FindingResult[]; _provider?: string }>("/emergency/periksa", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   emergencyAction: (payload: {
     kategori: string;
     id: string;
     pesan: string;
     done: string[];
-    forceProvider?: ProviderId;
-  }) => request<EmergencyActionResult>("/emergency/tindakan", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  }),
-  scoreEmpathy: (history: { role: string; content: string }[], forceProvider?: ProviderId) =>
-    request<EmpathyResult>("/chat/empati", { method: "POST", body: JSON.stringify({ history, forceProvider }) }),
+  }) =>
+    request<EmergencyActionResult>("/emergency/tindakan", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  scoreEmpathy: (history: { role: string; content: string }[]) =>
+    request<EmpathyResult>("/chat/empati", { method: "POST", body: JSON.stringify({ history }) }),
   getProviderHealth: () => request<{ providers: ProviderHealthItem[] }>("/health/providers"),
-  byok: {
-    status: () => request<ByokStatusResponse>("/keys/status"),
-    save: (provider: ByokProviderId, payload: Record<string, string>) =>
-      request<{ ok: boolean; status: ByokStatusResponse }>(`/keys/${provider}`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
-    test: (provider: ByokProviderId, payload: Record<string, string>) =>
-      request<TestKeyResponse>(`/keys/${provider}/test`, { method: "POST", body: JSON.stringify(payload) }),
-    remove: (provider: ByokProviderId) =>
-      request<{ ok: boolean; status: ByokStatusResponse }>(`/keys/${provider}`, { method: "DELETE" }),
-    clearAll: () => request<{ ok: boolean; status: ByokStatusResponse }>("/keys", { method: "DELETE" }),
-    updatePrefs: (patch: Partial<ByokPreferences>) =>
-      request<{ ok: boolean; preferences: ByokPreferences }>("/keys/preferences", {
-        method: "PUT",
-        body: JSON.stringify(patch),
-      }),
-  },
 };
 
 export async function streamAnamnesis(
@@ -126,12 +112,11 @@ export async function streamAnamnesis(
     id: string;
     history: { role: string; content: string }[];
     message: string;
-    forceProvider?: ProviderId;
   },
   callbacks: {
     signal?: AbortSignal;
     onDelta: (delta: string) => void;
-    onDone: (meta: { provider: string; model: string; byok: boolean }) => void;
+    onDone: (meta: { provider: string; model: string }) => void;
   }
 ): Promise<void> {
   const started = performance.now();
@@ -162,7 +147,6 @@ export async function streamAnamnesis(
         done?: boolean;
         provider?: string;
         model?: string;
-        byok?: boolean;
         error?: string;
       };
       if (evt.error) throw new Error(evt.error);
@@ -175,7 +159,7 @@ export async function streamAnamnesis(
           provider: evt.provider ?? null,
           latency: Math.round(performance.now() - started),
         });
-        callbacks.onDone({ provider: evt.provider || "-", model: evt.model || "-", byok: !!evt.byok });
+        callbacks.onDone({ provider: evt.provider || "-", model: evt.model || "-" });
       }
     }
   }

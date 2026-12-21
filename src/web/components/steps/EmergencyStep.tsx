@@ -1,10 +1,9 @@
 import { useState } from "react";
-import type { ClientCase, EmergencyActionResult, FindingResult, ProviderId } from "@shared/types";
+import type { ClientCase, EmergencyActionResult, FindingResult } from "@shared/types";
 import { api } from "../../api/client";
 
 interface EmergencyStepProps {
   kasus: ClientCase;
-  forceProvider?: ProviderId;
   doneTindakan: string[];
   donePeriksa: string[];
   findings: FindingResult[];
@@ -18,7 +17,6 @@ interface EmergencyStepProps {
 
 export function EmergencyStep({
   kasus,
-  forceProvider,
   doneTindakan,
   donePeriksa,
   findings,
@@ -51,7 +49,6 @@ export function EmergencyStep({
         id: kasus.id,
         query: q,
         done: donePeriksa,
-        forceProvider,
       });
       res.results.forEach((f, idx) => {
         const key = f.id || res.matched[idx] || `${q}-${idx}`;
@@ -77,7 +74,6 @@ export function EmergencyStep({
         id: kasus.id,
         pesan: q,
         done: doneTindakan,
-        forceProvider,
       });
       onAddAction(res);
       setQueryAction("");
@@ -172,7 +168,7 @@ export function EmergencyStep({
       <div className="step-footer">
         <button className="btn secondary" onClick={onBack}>← Kasus</button>
         <button className="btn" onClick={onNext}>
-          {stabil ? "Lanjut ke DD Awal →" : "Lanjut (Lewati) →"}
+          {stabil ? "Lanjut ke Anamnesis →" : "Lanjut (Lewati) →"}
         </button>
       </div>
     </section>

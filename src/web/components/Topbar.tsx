@@ -1,21 +1,11 @@
-import type { ByokStatusResponse } from "@shared/types";
-
 interface TopbarProps {
   isLight: boolean;
-  byok: ByokStatusResponse | null;
   onHome: () => void;
   onToggleTheme: () => void;
-  onOpenSettings: (tab?: "byok" | "general" | "dev") => void;
+  onOpenSettings: (tab?: "general" | "dev") => void;
 }
 
-export function Topbar({ isLight, byok, onHome, onToggleTheme, onOpenSettings }: TopbarProps) {
-  const hasByok = !!byok && byok.savedCount > 0;
-  const pillLabel = hasByok
-    ? byok.preferences.preferredProvider
-      ? `BYOK · ${byok.preferences.preferredProvider}`
-      : `BYOK · ${byok.savedCount} key`
-    : "Server AI";
-
+export function Topbar({ isLight, onHome, onToggleTheme, onOpenSettings }: TopbarProps) {
   return (
     <header className="topbar">
       <div className="topbar-inner">
@@ -25,17 +15,17 @@ export function Topbar({ isLight, byok, onHome, onToggleTheme, onOpenSettings }:
         </button>
         <div className="topbar-actions">
           <button
-            className={`ai-pill${hasByok ? " is-byok" : ""}`}
-            onClick={() => onOpenSettings("byok")}
-            title="Kelola API Key (BYOK)"
+            className="ai-pill"
+            onClick={() => onOpenSettings("dev")}
+            title="Status API Classai Router"
           >
             <span className="ai-pill-dot" aria-hidden="true" />
-            {pillLabel}
+            Classai Router
           </button>
           <button className="icon-btn" onClick={onToggleTheme} title="Ganti tema" aria-label="Ganti tema">
             {isLight ? "☾" : "☀"}
           </button>
-          <button className="icon-btn" onClick={() => onOpenSettings("byok")} title="Pengaturan" aria-label="Pengaturan">
+          <button className="icon-btn" onClick={() => onOpenSettings("general")} title="Pengaturan" aria-label="Pengaturan">
             ⚙
           </button>
         </div>

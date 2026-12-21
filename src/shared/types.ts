@@ -1,81 +1,19 @@
-export type ProviderId =
-  | "groq"
-  | "cerebras"
-  | "gemini"
-  | "openrouter"
-  | "classai"
-  | "mistral"
-  | "nvidia"
-  | "deepseek"
-  | "huggingface"
-  | "cloudflare"
-  | "ollama-cloud"
-  | "ollama";
-
-export type ByokProviderId = Exclude<ProviderId, "ollama">;
-
-export interface ProviderFieldSpec {
-  key: "apiKey" | "accountId" | "apiToken";
-  label: string;
-  type: "password" | "text";
-  placeholder: string;
-}
-
-export interface ProviderMeta {
-  id: ByokProviderId;
-  label: string;
-  docsUrl: string;
-  defaultModel: string;
-  freeTier: string;
-  fields: ProviderFieldSpec[];
-}
-
-export interface ByokProviderStatus extends ProviderMeta {
-  saved: boolean;
-  hint: string | null;
-  decryptError: boolean;
-  model: string;
-  updatedAt: string | null;
-}
-
-export interface ByokPreferences {
-  preferredProvider: ProviderId | "";
-  fallbackToServer: boolean;
-}
-
-export interface ByokStatusResponse {
-  configured: boolean;
-  savedCount: number;
-  preferences: ByokPreferences;
-  providers: Record<ByokProviderId, ByokProviderStatus>;
-}
+export type ProviderId = "classai";
 
 export interface ProviderHealthItem {
   name: ProviderId;
   label: string;
   defaultModel: string;
   configured: boolean;
-  byokSaved: boolean;
-  alwaysAvailable: boolean;
   coolingDown: boolean;
   coolingUntil?: string;
   remainingMs?: number;
-}
-
-export interface TestKeyResponse {
-  ok: boolean;
-  latencyMs?: number;
-  model?: string;
-  errorType?: string;
-  error?: string;
-  detail?: string;
 }
 
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   _provider?: string;
-  _byok?: boolean;
 }
 
 export interface FindingResult {
@@ -125,7 +63,6 @@ export interface EmergencyActionResult {
   efekVital: Record<string, string> | null;
   alasan: string;
   _provider?: string;
-  _byok?: boolean;
 }
 
 export interface RxCard {

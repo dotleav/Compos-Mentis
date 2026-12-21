@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, ClientCase, ProviderId } from "@shared/types";
+import type { ChatMessage, ClientCase } from "@shared/types";
 import { streamAnamnesis } from "../../api/client";
 
 interface AnamnesisStepProps {
   kasus: ClientCase;
   messages: ChatMessage[];
-  forceProvider?: ProviderId;
+  backLabel: string;
   onUpdateMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
   onBack: () => void;
   onNext: () => void;
@@ -14,7 +14,7 @@ interface AnamnesisStepProps {
 export function AnamnesisStep({
   kasus,
   messages,
-  forceProvider,
+  backLabel,
   onUpdateMessages,
   onBack,
   onNext,
@@ -57,7 +57,6 @@ export function AnamnesisStep({
           id: kasus.id,
           history: historyForApi,
           message: text,
-          forceProvider,
         },
         {
           signal: controller.signal,
@@ -76,7 +75,7 @@ export function AnamnesisStep({
               const next = [...prev];
               const last = next[next.length - 1];
               if (last && last.role === "assistant") {
-                next[next.length - 1] = { ...last, _provider: meta.provider, _byok: meta.byok };
+                next[next.length - 1] = { ...last, _provider: meta.provider };
               }
               return next;
             });
@@ -130,7 +129,7 @@ export function AnamnesisStep({
             <div>{m.content || (streaming && i === messages.length - 1 ? "Mengetik..." : "")}</div>
             {m._provider && (
               <div className="bubble-meta">
-                {m._provider}{m._byok ? " · BYOK" : ""}
+                {m._provider}
               </div>
             )}
           </div>
@@ -173,8 +172,8 @@ export function AnamnesisStep({
       </form>
 
       <div className="step-footer">
-        <button className="btn secondary" onClick={onBack}>← DD Awal</button>
-        <button className="btn" onClick={onNext}>Lanjut ke DD Revisi 1 →</button>
+        <button className="btn secondary" onClick={onBack}>{backLabel}</button>
+        <button className="btn" onClick={onNext}>Lanjut ke Pem. Fisik →</button>
       </div>
     </section>
   );

@@ -1,21 +1,18 @@
 import { Router } from "express";
-import type { ProviderId } from "../../shared/types.js";
 import { loadCase } from "../lib/caseStore.js";
-import { AllProvidersFailedError, callChat } from "../lib/providers/client.js";
+import { callChat } from "../lib/providers/client.js";
 import { isSafeSlug, MAX_QUERY_LENGTH, sanitizeText } from "../lib/sanitize.js";
-import { getRequestKeyContext } from "../lib/userKeys.js";
 
 export const examRouter = Router();
 
 examRouter.post("/perform", async (req, res) => {
   try {
-    const { kategori, id, step, query, done = [], forceProvider } = req.body as {
+    const { kategori, id, step, query, done = [] } = req.body as {
       kategori?: string;
       id?: string;
       step?: "pf" | "penunjang";
       query?: string;
       done?: string[];
-      forceProvider?: ProviderId;
     };
 
     if (!kategori || !id || !step || !query) {
@@ -80,7 +77,6 @@ ${catalog.map((c) => `- ${c.id}: ${c.nama}`).join("\n")}
 ${doneCatalog.length ? `\nSudah diambil sebelumnya:\n${doneCatalog.map((c) => `- ${c.id}: ${c.nama}`).join("\n")}` : ""}
 Pilih entri paling spesifik. Bila tes spesifik diminta tetapi tidak ada di daftar, kembalikan array kosong dengan unmatched_reason="specific_test_not_available".`;
 
-    const keyCtx = getRequestKeyContext(req);
     const data = await callChat({
       messages: [
         { role: "system", content: systemPrompt },
@@ -89,8 +85,6 @@ Pilih entri paling spesifik. Bila tes spesifik diminta tetapi tidak ada di dafta
       tools,
       toolChoice: { type: "function", function: { name: "select_findings" } },
       maxTokens: 300,
-      forceProvider,
-      ...keyCtx,
     });
 
     const call = data.choices?.[0]?.message?.tool_calls?.find((c) => c.function?.name === "select_findings");
@@ -126,17 +120,15 @@ Pilih entri paling spesifik. Bila tes spesifik diminta tetapi tidak ada di dafta
         matched: [],
         results: [{ nama: cleanQuery, temuan: text, signifikan: false, image: null }],
         _provider: data._provider,
-        _byok: data._byok,
       });
       return;
     }
 
-    res.json({ matched: matchedIds, results, _provider: data._provider, _model: data._model, _byok: data._byok });
+    res.json({ matched: matchedIds, results, _provider: data._provider, _model: data._model });
   } catch (err) {
     res.status(502).json({
       error: "Exam matching failed",
       detail: (err as Error).message,
-      attempts: err instanceof AllProvidersFailedError ? err.attempts : [],
     });
   }
 });

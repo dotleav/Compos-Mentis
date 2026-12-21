@@ -1,7 +1,7 @@
 {
   "name": "compos-mentis",
   "version": "2.0.0",
-  "description": "Ergonomic OSCE AI Simulator — modern TypeScript + React + Express architecture with first-class BYOK",
+  "description": "Ergonomic OSCE AI Simulator — modern TypeScript + React + Express powered by Classai Router",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n server,web -c green,cyan \"npm:dev:server\" \"npm:dev:web\"",

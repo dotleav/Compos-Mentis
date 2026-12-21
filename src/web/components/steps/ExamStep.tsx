@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ClientCase, FindingResult, ProviderId } from "@shared/types";
+import type { ClientCase, FindingResult } from "@shared/types";
 import { api } from "../../api/client";
 
 interface ExamStepProps {
@@ -7,7 +7,6 @@ interface ExamStepProps {
   kasus: ClientCase;
   doneIds: string[];
   findings: FindingResult[];
-  forceProvider?: ProviderId;
   onAddFindings: (ids: string[], items: FindingResult[]) => void;
   onBack: () => void;
   onNext: () => void;
@@ -18,7 +17,6 @@ export function ExamStep({
   kasus,
   doneIds,
   findings,
-  forceProvider,
   onAddFindings,
   onBack,
   onNext,
@@ -42,7 +40,6 @@ export function ExamStep({
         step,
         query: q,
         done: doneIds,
-        forceProvider,
       });
       if (res.results.length > 0) {
         const ids = res.results.map((r, i) => r.id || res.matched[i] || `${q}-${i}`);
@@ -125,10 +122,10 @@ export function ExamStep({
 
       <div className="step-footer">
         <button className="btn secondary" onClick={onBack}>
-          ← {isPf ? "DD Revisi 1" : "DD Revisi 2"}
+          ← {isPf ? "Anamnesis" : "Pem. Fisik"}
         </button>
         <button className="btn" onClick={onNext}>
-          {isPf ? "Lanjut ke DD Revisi 2 →" : "Lanjut ke Diagnosis Akhir →"}
+          {isPf ? "Lanjut ke Penunjang →" : "Lanjut ke Tatalaksana →"}
         </button>
       </div>
     </section>

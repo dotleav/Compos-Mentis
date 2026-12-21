@@ -29,7 +29,7 @@ export function ReadCaseStep({ kasus, onNext }: ReadCaseStepProps) {
 
       <div className="step-footer" style={{ justifyContent: "flex-end" }}>
         <button className="btn" onClick={onNext}>
-          {kasus.kegawatdaruratan ? "Mulai Stabilisasi →" : "Susun DD Awal →"}
+          {kasus.kegawatdaruratan ? "Mulai Stabilisasi →" : "Mulai Anamnesis →"}
         </button>
       </div>
     </section>

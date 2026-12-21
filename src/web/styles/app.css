@@ -268,6 +268,84 @@ textarea { resize: vertical; }
 .chip.correct { border-color: var(--accent); background: var(--accent-soft); }
 .chip.incorrect { border-color: var(--red); background: var(--red-soft); }
 
+.dxdd-card { position: relative; }
+.bubble-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  cursor: text;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.bubble-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.bubble-input-field {
+  flex: 1 1 140px;
+  min-width: 120px;
+  width: auto;
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--text);
+  font-size: 0.88rem;
+  box-shadow: none;
+}
+.bubble-input-field:focus {
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
+.tag-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.25;
+  max-width: 100%;
+}
+.tag-bubble.is-dx {
+  border-color: var(--accent-dim);
+  background: var(--accent-soft);
+}
+.tag-bubble-text {
+  overflow-wrap: anywhere;
+}
+.tag-bubble-x {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tag-bubble-x:hover {
+    background: var(--red-soft);
+    color: var(--red);
+  }
+}
+
 .finding-card {
   background: var(--surface-2);
   border: 1px solid var(--border);

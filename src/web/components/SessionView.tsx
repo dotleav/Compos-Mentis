@@ -7,13 +7,12 @@ import type {
   EmpathyResult,
   EvaluationResult,
   FindingResult,
-  ProviderId,
   RiwayatEntry,
   RxCard,
 } from "@shared/types";
 import { api } from "../api/client";
+import { DxDdCard } from "./DxDdCard";
 import { AnamnesisStep } from "./steps/AnamnesisStep";
-import { DdPickerStep } from "./steps/DdPickerStep";
 import { EmergencyStep } from "./steps/EmergencyStep";
 import { ExamStep } from "./steps/ExamStep";
 import { PlanStep } from "./steps/PlanStep";
@@ -22,35 +21,29 @@ import { RevealStep } from "./steps/RevealStep";
 
 interface SessionViewProps {
   kasus: ClientCase;
-  ddMaster: string[];
-  forceProvider?: ProviderId;
   onFinishSession: (entry: RiwayatEntry) => void;
   onExit: () => void;
 }
 
 export function SessionView({
   kasus,
-  ddMaster,
-  forceProvider,
   onFinishSession,
   onExit,
 }: SessionViewProps) {
+  const isEmergency = !!kasus.kegawatdaruratan;
+
   const steps = useMemo<StepDef[]>(() => {
-    if (!kasus.kegawatdaruratan) return BASE_STEPS;
+    if (!isEmergency) return BASE_STEPS;
     return [BASE_STEPS[0], { key: "emergency", label: "Stabilisasi" }, ...BASE_STEPS.slice(1)];
-  }, [kasus.kegawatdaruratan]);
+  }, [isEmergency]);
 
   const [stepIndex, setStepIndex] = useState(0);
   const [maxReached, setMaxReached] = useState(0);
   const [startedAt] = useState(() => Date.now());
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [ddByStep, setDdByStep] = useState<Record<string, { dk: string; db: string[] }>>({
-    dd1: { dk: "", db: [] },
-    dd2: { dk: "", db: [] },
-    dd3: { dk: "", db: [] },
-    final: { dk: "", db: [] },
-  });
+  const [dx, setDx] = useState<string[]>([]);
+  const [dd, setDd] = useState<string[]>([]);
 
   const [pfDone, setPfDone] = useState<string[]>([]);
   const [pfFindings, setPfFindings] = useState<FindingResult[]>([]);
@@ -79,59 +72,17 @@ export function SessionView({
     setMaxReached((prev) => Math.max(prev, clamped));
   };
 
-  const next = () => {
-    const targetIdx = stepIndex + 1;
-    const prevKey = currentStep.key;
-    const targetKey = steps[targetIdx]?.key;
-    // Carry forward previous DD selection if target is empty
-    if (targetKey && targetKey in ddByStep && prevKey in ddByStep && !ddByStep[targetKey].dk && ddByStep[prevKey].dk) {
-      setDdByStep((prev) => ({
-        ...prev,
-        [targetKey]: { dk: prev[prevKey].dk, db: [...prev[prevKey].db] },
-      }));
-    }
-    // Or carry forward from most recent DD step
-    if (targetKey && targetKey in ddByStep && !ddByStep[targetKey].dk) {
-      const order = ["dd3", "dd2", "dd1"];
-      for (const k of order) {
-        if (ddByStep[k]?.dk) {
-          setDdByStep((prev) => ({ ...prev, [targetKey]: { dk: prev[k].dk, db: [...prev[k].db] } }));
-          break;
-        }
-      }
-    }
-    goTo(targetIdx);
-  };
-
+  const next = () => goTo(stepIndex + 1);
   const back = () => goTo(stepIndex - 1);
-
-  const setDk = (stepKey: string, dk: string) => {
-    setDdByStep((prev) => ({
-      ...prev,
-      [stepKey]: { ...prev[stepKey], dk, db: prev[stepKey].db.filter((d) => d !== dk) },
-    }));
-  };
-
-  const toggleDb = (stepKey: string, val: string) => {
-    setDdByStep((prev) => {
-      const cur = prev[stepKey];
-      const db = cur.db.includes(val) ? cur.db.filter((d) => d !== val) : [...cur.db, val];
-      return { ...prev, [stepKey]: { ...cur, db } };
-    });
-  };
 
   const handleReveal = async () => {
     setSubmitting(true);
     try {
-      const finalChoice = ddByStep.final;
       const [evalRes, revRes, empRes] = await Promise.all([
-        api.evaluateCase(kasus.kategori, kasus.id, finalChoice.dk, finalChoice.db),
+        api.evaluateCase(kasus.kategori, kasus.id, dx[0] || "", dd),
         api.revealCase(kasus.kategori, kasus.id),
         messages.length > 0
-          ? api.scoreEmpathy(
-              messages.map((m) => ({ role: m.role, content: m.content })),
-              forceProvider
-            ).catch(() => null)
+          ? api.scoreEmpathy(messages.map((m) => ({ role: m.role, content: m.content }))).catch(() => null)
           : Promise.resolve(null),
       ]);
       setEvaluation(evalRes);
@@ -180,7 +131,6 @@ export function SessionView({
       {currentStep.key === "emergency" && (
         <EmergencyStep
           kasus={kasus}
-          forceProvider={forceProvider}
           doneTindakan={emTindakanDone}
           donePeriksa={emPeriksaDone}
           findings={emFindings}
@@ -200,35 +150,11 @@ export function SessionView({
         />
       )}
 
-      {(currentStep.key === "dd1" ||
-        currentStep.key === "dd2" ||
-        currentStep.key === "dd3" ||
-        currentStep.key === "final") && (
-        <DdPickerStep
-          title={currentStep.label}
-          subtitle={
-            currentStep.key === "dd1"
-              ? "Tentukan diagnosis kerja sementara & diagnosis banding dari keluhan awal."
-              : currentStep.key === "final"
-              ? "Tetapkan diagnosis kerja akhir dan diagnosis banding sebelum menyusun tatalaksana."
-              : "Perbarui daftar diagnosis berdasarkan temuan terbaru yang sudah Anda peroleh."
-          }
-          ddMaster={ddMaster}
-          dk={ddByStep[currentStep.key].dk}
-          db={ddByStep[currentStep.key].db}
-          onChangeDk={(val) => setDk(currentStep.key, val)}
-          onToggleDb={(val) => toggleDb(currentStep.key, val)}
-          onBack={back}
-          onNext={next}
-          nextLabel={currentStep.key === "final" ? "Lanjut ke Tatalaksana →" : "Lanjut →"}
-        />
-      )}
-
       {currentStep.key === "anamnesis" && (
         <AnamnesisStep
           kasus={kasus}
           messages={messages}
-          forceProvider={forceProvider}
+          backLabel={isEmergency ? "← Stabilisasi" : "← Kasus"}
           onUpdateMessages={setMessages}
           onBack={back}
           onNext={next}
@@ -241,7 +167,6 @@ export function SessionView({
           kasus={kasus}
           doneIds={pfDone}
           findings={pfFindings}
-          forceProvider={forceProvider}
           onAddFindings={(ids, items) => {
             if (ids.length) setPfDone((p) => [...new Set([...p, ...ids])]);
             setPfFindings((p) => [...p, ...items]);
@@ -257,7 +182,6 @@ export function SessionView({
           kasus={kasus}
           doneIds={penunjangDone}
           findings={penunjangFindings}
-          forceProvider={forceProvider}
           onAddFindings={(ids, items) => {
             if (ids.length) setPenunjangDone((p) => [...new Set([...p, ...ids])]);
             setPenunjangFindings((p) => [...p, ...items]);
@@ -276,6 +200,16 @@ export function SessionView({
           onBack={back}
           onSubmit={handleReveal}
           submitting={submitting}
+        />
+      )}
+
+      {currentStep.key !== "reveal" && (
+        <DxDdCard
+          isInitialStep={currentStep.key === "read"}
+          dx={dx}
+          dd={dd}
+          onChangeDx={setDx}
+          onChangeDd={setDd}
         />
       )}
 

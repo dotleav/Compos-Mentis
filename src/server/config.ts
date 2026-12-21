@@ -8,7 +8,6 @@ export const ROOT_DIR = path.resolve(__dirname, "../..");
 export const DATA_DIR = path.join(ROOT_DIR, "data");
 export const CASES_DIR = path.join(DATA_DIR, "cases");
 export const IMAGES_DIR = path.join(DATA_DIR, "images");
-export const SESSIONS_DIR = path.join(DATA_DIR, "sessions");
 export const WEB_DIST_DIR = path.join(ROOT_DIR, "dist", "web");
 
 export const PORT = Number(process.env.PORT) || 3000;

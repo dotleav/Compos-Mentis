@@ -78,7 +78,7 @@ export function PlanStep({
       />
 
       <div className="step-footer">
-        <button className="btn secondary" onClick={onBack}>← Diagnosis Akhir</button>
+        <button className="btn secondary" onClick={onBack}>← Penunjang</button>
         <button className="btn" disabled={submitting} onClick={onSubmit}>
           {submitting ? "Menilai..." : "Lihat Kunci Jawaban →"}
         </button>

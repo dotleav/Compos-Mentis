@@ -1,9 +1,7 @@
 import { Router } from "express";
-import type { ProviderId } from "../../shared/types.js";
 import { loadCase } from "../lib/caseStore.js";
-import { AllProvidersFailedError, callChat } from "../lib/providers/client.js";
+import { callChat } from "../lib/providers/client.js";
 import { isSafeSlug, MAX_QUERY_LENGTH, sanitizeText } from "../lib/sanitize.js";
-import { getRequestKeyContext } from "../lib/userKeys.js";
 
 export const emergencyRouter = Router();
 
@@ -15,12 +13,11 @@ const REFUSALS = [
 
 emergencyRouter.post("/periksa", async (req, res) => {
   try {
-    const { kategori, id, query, done = [], forceProvider } = req.body as {
+    const { kategori, id, query, done = [] } = req.body as {
       kategori?: string;
       id?: string;
       query?: string;
       done?: string[];
-      forceProvider?: ProviderId;
     };
     if (!kategori || !id || !query || !isSafeSlug(kategori) || !isSafeSlug(id)) {
       res.status(400).json({ error: "Input tidak valid." });
@@ -63,8 +60,6 @@ emergencyRouter.post("/periksa", async (req, res) => {
       ],
       toolChoice: { type: "function", function: { name: "select_findings" } },
       maxTokens: 250,
-      forceProvider,
-      ...getRequestKeyContext(req),
     });
 
     const call = data.choices?.[0]?.message?.tool_calls?.find((c) => c.function?.name === "select_findings");
@@ -108,24 +103,22 @@ emergencyRouter.post("/periksa", async (req, res) => {
       return;
     }
 
-    res.json({ matched: ids, results, _provider: data._provider, _byok: data._byok });
+    res.json({ matched: ids, results, _provider: data._provider });
   } catch (err) {
     res.status(502).json({
       error: "Emergency exam failed",
       detail: (err as Error).message,
-      attempts: err instanceof AllProvidersFailedError ? err.attempts : [],
     });
   }
 });
 
 emergencyRouter.post("/tindakan", async (req, res) => {
   try {
-    const { kategori, id, pesan, done = [], forceProvider } = req.body as {
+    const { kategori, id, pesan, done = [] } = req.body as {
       kategori?: string;
       id?: string;
       pesan?: string;
       done?: string[];
-      forceProvider?: ProviderId;
     };
     if (!kategori || !id || !pesan || !isSafeSlug(kategori) || !isSafeSlug(id)) {
       res.status(400).json({ error: "Input tidak valid." });
@@ -169,8 +162,6 @@ emergencyRouter.post("/tindakan", async (req, res) => {
       ],
       toolChoice: { type: "function", function: { name: "evaluasi_tindakan" } },
       maxTokens: 250,
-      forceProvider,
-      ...getRequestKeyContext(req),
     });
 
     const call = data.choices?.[0]?.message?.tool_calls?.find((c) => c.function?.name === "evaluasi_tindakan");
@@ -206,7 +197,6 @@ emergencyRouter.post("/tindakan", async (req, res) => {
       efekVital: item?.efekVital ?? null,
       alasan,
       _provider: data._provider,
-      _byok: data._byok,
     });
   } catch (err) {
     res.status(502).json({

@@ -1,19 +1,16 @@
 import { useEffect, useState } from "react";
-import type { ByokStatusResponse, ProviderHealthItem } from "@shared/types";
+import type { ProviderHealthItem } from "@shared/types";
 import { api } from "../api/client";
-import { ByokPanel } from "./ByokPanel";
 
 interface SettingsDrawerProps {
   open: boolean;
-  tab: "byok" | "general" | "dev";
+  tab: "general" | "dev";
   isLight: boolean;
   devModeOpen: boolean;
-  byok: ByokStatusResponse | null;
-  onTabChange: (tab: "byok" | "general" | "dev") => void;
+  onTabChange: (tab: "general" | "dev") => void;
   onClose: () => void;
   onToggleTheme: () => void;
   onToggleDev: () => void;
-  onByokChange: (s: ByokStatusResponse) => void;
 }
 
 export function SettingsDrawer(props: SettingsDrawerProps) {
@@ -49,23 +46,22 @@ export function SettingsDrawer(props: SettingsDrawerProps) {
         <div className="drawer-head">
           <div>
             <h3>Pengaturan</h3>
-            <p className="muted" style={{ fontSize: "0.78rem" }}>API Key (BYOK), Tampilan, &amp; Developer</p>
+            <p className="muted" style={{ fontSize: "0.78rem" }}>Tampilan &amp; Developer</p>
           </div>
           <button className="icon-btn" onClick={props.onClose} aria-label="Tutup">✕</button>
         </div>
         <div className="drawer-tabs">
-          {(["byok", "general", "dev"] as const).map((t) => (
+          {(["general", "dev"] as const).map((t) => (
             <button
               key={t}
               className={`drawer-tab${props.tab === t ? " active" : ""}`}
               onClick={() => props.onTabChange(t)}
             >
-              {t === "byok" ? "API Key" : t === "general" ? "Umum" : "Developer"}
+              {t === "general" ? "Umum" : "Developer"}
             </button>
           ))}
         </div>
         <div className="drawer-body">
-          {props.tab === "byok" && <ByokPanel status={props.byok} onChange={props.onByokChange} />}
           {props.tab === "general" && (
             <div className="settings-row">
               <div>
@@ -90,7 +86,7 @@ export function SettingsDrawer(props: SettingsDrawerProps) {
                 <div>
                   <div style={{ fontSize: "0.88rem", fontWeight: 500 }}>Dev Log Panel</div>
                   <div className="muted" style={{ fontSize: "0.74rem" }}>
-                    Pantau latensi, provider aktif, dan paksa provider
+                    Pantau latensi dan status pemanggilan API
                   </div>
                 </div>
                 <button
@@ -102,19 +98,19 @@ export function SettingsDrawer(props: SettingsDrawerProps) {
               </div>
               <div className="card" style={{ padding: 14, marginTop: 12 }}>
                 <div className="section-title" style={{ fontSize: "0.82rem", marginBottom: 8 }}>
-                  Status Provider Server
+                  Status Classai Router
                 </div>
                 {health && (
                   <div className="chip-wrap" style={{ marginBottom: 10 }}>
                     {health.map((h) => (
-                      <span key={h.name} className={`badge${h.coolingDown ? " warn" : h.configured || h.byokSaved ? " ok" : ""}`}>
-                        {h.label}{h.byokSaved ? " · BYOK" : ""}{h.coolingDown ? " · cooling" : ""}
+                      <span key={h.name} className={`badge${h.coolingDown ? " warn" : h.configured ? " ok" : ""}`}>
+                        {h.label} ({h.defaultModel}){h.coolingDown ? " · cooling" : h.configured ? " · aktif" : " · belum dikonfigurasi"}
                       </span>
                     ))}
                   </div>
                 )}
                 <button className="btn secondary full sm" disabled={loadingHealth} onClick={checkHealth}>
-                  {loadingHealth ? "Memeriksa..." : "Cek Status Provider"}
+                  {loadingHealth ? "Memeriksa..." : "Cek Status API"}
                 </button>
               </div>
             </div>

@@ -1,12 +1,10 @@
 import { Router, type Response } from "express";
-import type { ProviderId } from "../../shared/types.js";
 import { MAX_CONTEXT_TOKENS, REPLY_RESERVE_TOKENS } from "../config.js";
 import { loadCase } from "../lib/caseStore.js";
 import { estimateTokens, fitHistoryToBudget } from "../lib/contextWindow.js";
 import { buildAnamnesisPrompt } from "../lib/prompts.js";
-import { AllProvidersFailedError, callChat, callChatStream } from "../lib/providers/client.js";
+import { callChat, callChatStream } from "../lib/providers/client.js";
 import { isSafeSlug, MAX_MESSAGE_LENGTH, sanitizeHistory, sanitizeText } from "../lib/sanitize.js";
-import { getRequestKeyContext } from "../lib/userKeys.js";
 
 export const chatRouter = Router();
 
@@ -52,26 +50,21 @@ chatRouter.post("/anamnesis", async (req, res) => {
     return;
   }
   try {
-    const keyCtx = getRequestKeyContext(req);
     const data = await callChat({
       messages: prep.messages,
       temperature: 0.3,
       maxTokens: 140,
-      forceProvider: req.body?.forceProvider as ProviderId | undefined,
-      ...keyCtx,
     });
     res.json({
       reply: data.choices?.[0]?.message?.content || "",
       _provider: data._provider,
       _model: data._model,
-      _byok: data._byok,
     });
   } catch (err) {
     const e = err as Error;
     res.status(502).json({
       error: "Gagal mendapatkan respons AI.",
       detail: e.message,
-      attempts: err instanceof AllProvidersFailedError ? err.attempts : [],
     });
   }
 });
@@ -95,20 +88,17 @@ chatRouter.post("/anamnesis-stream", async (req, res) => {
   res.flushHeaders();
 
   try {
-    const keyCtx = getRequestKeyContext(req);
     const result = await callChatStream({
       messages: prep.messages,
       temperature: 0.3,
       maxTokens: 140,
-      forceProvider: req.body?.forceProvider as ProviderId | undefined,
       signal: abortController.signal,
-      ...keyCtx,
       onDelta: (delta) => sendSse(res, { delta }),
     });
-    sendSse(res, { done: true, provider: result.provider, model: result.model, byok: result.byok });
+    sendSse(res, { done: true, provider: result.provider, model: result.model });
   } catch (err) {
     if (!abortController.signal.aborted) {
-      sendSse(res, { error: (err as Error).message || "Semua provider gagal." });
+      sendSse(res, { error: (err as Error).message || "Classai Router gagal merespons." });
     }
   } finally {
     if (!res.writableEnded) res.end();
@@ -128,7 +118,6 @@ chatRouter.post("/empati", async (req, res) => {
       return;
     }
 
-    const keyCtx = getRequestKeyContext(req);
     const data = await callChat({
       messages: [
         {
@@ -140,8 +129,6 @@ chatRouter.post("/empati", async (req, res) => {
       ],
       temperature: 0,
       maxTokens: 120,
-      forceProvider: req.body?.forceProvider as ProviderId | undefined,
-      ...keyCtx,
     });
 
     const raw = data.choices?.[0]?.message?.content || "{}";
