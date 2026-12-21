@@ -14,6 +14,6 @@ export function getClassaiConfig(): ProviderConfig {
     label: "Classai Router",
     baseURL: "https://router.classai.id/v1",
     apiKey: process.env.CLASSAI_API_KEY || "",
-    model: process.env.CLASSAI_MODEL || "claude-haiku-4.5",
+    model: process.env.CLASSAI_MODEL || "claude-haiku-5.5",
   };
 }

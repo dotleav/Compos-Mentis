@@ -11,7 +11,7 @@ Rebuild modular dari simulator Clinical Reasoning & OSCE **Compos Mentis** denga
 Buat file `.env` dari `.env.example` dan isi variabel berikut:
 
 - `CLASSAI_API_KEY` — API key dari Classai Router (`sk_live_...`) — **wajib** untuk fitur AI (anamnesis, pencocokan pemeriksaan, stabilisasi, evaluasi empati).
-- `CLASSAI_MODEL` — Opsional, default: `claude-haiku-4.5`.
+- `CLASSAI_MODEL` — Opsional, default: `claude-haiku-5.5`.
 - `PORT` — Opsional, default: `3000`.
 - `PROVIDER_TIMEOUT_MS` — Opsional, default: `20000`.
 - `STREAM_IDLE_TIMEOUT_MS` — Opsional, default: `15000`.
